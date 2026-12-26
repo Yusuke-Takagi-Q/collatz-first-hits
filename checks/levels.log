@@ -1,0 +1,8 @@
+Shortcut first-hit layers through step 51. Exponent sets agree for n=1..16.
+Ordinary levels and gap identity through n=52. Sorted gaps agree through n=30.
+A176014 names the constant. gamma = 1.26376261582597333 ...
+A060322 matches OEIS n=1..49
+A131450 matches OEIS n=1..51
+A005186 matches OEIS n=0..51
+A176866 matches OEIS n=0..52
+A391769 matches OEIS n=0..48

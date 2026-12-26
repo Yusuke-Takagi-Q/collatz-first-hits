@@ -1,0 +1,2612 @@
+--- BridgeAverages.lean
++++ BridgeAverages.lean
+@@ -1,4 +1,4 @@
+-import BridgeKraft
++import OrdinaryBase
+ 
+ /-! Switch from the optimal random list to deterministic lists before
+ taking any bounds on a product. Uses the actual Bernoulli average. -/
+@@ -8,60 +8,60 @@
+ open Finset Real Ternary.Cover
+ open scoped Classical
+ 
+-theorem avg_mono (k : ℕ) {f g : Word → ℝ} (h : ∀ w, f w ≤ g w) :
+-    avg k f ≤ avg k g := by
++theorem trial_mono (k : ℕ) {f g : Word → ℝ} (h : ∀ w, f w ≤ g w) :
++    trial k f ≤ trial k g := by
+   induction k generalizing f g with
+   | zero => exact h []
+   | succ k ih =>
+-    rw [avg,avg]
+-    exact add_le_add (mul_le_mul_of_nonneg_left (ih (fun w => h (false::w))) (by norm_num))
+-      (mul_le_mul_of_nonneg_left (ih (fun w => h (true::w))) (by norm_num))
++    rw [trial,trial]
++    exact add_le_add (mul_le_mul_of_nonneg_left (ih (fun w => h (false::w))) ordQ_pos.le)
++      (mul_le_mul_of_nonneg_left (ih (fun w => h (true::w))) ordP_pos.le)
+ 
+-theorem avg_add (k : ℕ) (f g : Word → ℝ) :
+-    avg k (fun w => f w+g w) = avg k f+avg k g := by
++theorem trial_add (k : ℕ) (f g : Word → ℝ) :
++    trial k (fun w => f w+g w) = trial k f+trial k g := by
+   induction k generalizing f g with
+   | zero => rfl
+-  | succ k ih => rw [avg,ih,ih,avg,avg]; ring
++  | succ k ih => rw [trial,ih,ih,trial,trial]; ring
+ 
+-theorem avg_sum {ι : Type} (k : ℕ) (s : Finset ι) (f : ι → Word → ℝ) :
+-    avg k (fun w => ∑ i ∈ s, f i w) = ∑ i ∈ s, avg k (f i) := by
++theorem trial_sum {ι : Type} (k : ℕ) (s : Finset ι) (f : ι → Word → ℝ) :
++    trial k (fun w => ∑ i ∈ s, f i w) = ∑ i ∈ s, trial k (f i) := by
+   induction s using Finset.induction_on with
+-  | empty => simp [avg_const]
++  | empty => simp [trial_const]
+   | @insert i s hi ih =>
+     simp only [sum_insert hi]
+-    rw [avg_add,ih]
++    rw [trial_add,ih]
+ 
+-theorem avg_abs (k : ℕ) (f : Word → ℝ) :
+-    |avg k f| ≤ avg k (fun w => |f w|) := by
++theorem trial_abs (k : ℕ) (f : Word → ℝ) :
++    |trial k f| ≤ trial k (fun w => |f w|) := by
+   apply abs_le.mpr
+-  refine ⟨?_,avg_mono k (fun w => le_abs_self _)⟩
+-  have hv := avg_mono k (f := fun w => (0:ℝ)) (g := fun w => |f w| + f w)
++  refine ⟨?_,trial_mono k (fun w => le_abs_self _)⟩
++  have hv := trial_mono k (f := fun w => (0:ℝ)) (g := fun w => |f w| + f w)
+     (fun w => by linarith [neg_le_abs (f w)])
+-  rw [avg_const,avg_add] at hv
++  rw [trial_const,trial_add] at hv
+   linarith only [hv]
+ 
+ theorem catalog_avg (k m n a : ℕ) (f : Plan → Word → ℝ) :
+-    avg k (fun w => catalog m n a (fun xs => f xs w)) =
+-    catalog m n a (fun xs => avg k (f xs)) := by
++    trial k (fun w => catalog m n a (fun xs => f xs w)) =
++    catalog m n a (fun xs => trial k (f xs)) := by
+   induction n generalizing a f with
+   | zero => rfl
+   | succ n ih =>
+     simp only [catalog]
+-    rw [avg_add,avg_sum k _ (fun g w => ∑ b ∈ range (m+1),
++    rw [trial_add,trial_sum k _ (fun g w => ∑ b ∈ range (m+1),
+       catalog m n (a+g+b) (fun xs => f ((a+g,a+g+b)::xs) w))]
+     congr 1
+     apply sum_congr rfl
+     intro g _
+-    rw [avg_sum k _ (fun b w => catalog m n (a+g+b)
++    rw [trial_sum k _ (fun b w => catalog m n (a+g+b)
+       (fun xs => f ((a+g,a+g+b)::xs) w))]
+     exact sum_congr rfl (fun b _ => ih _ (fun xs => f ((a+g,a+g+b)::xs)))
+ 
+-theorem avg_cover {N H : ℕ} {ok : Word → ℕ → ℕ → Prop}
++theorem trial_cover {N H : ℕ} {ok : Word → ℕ → ℕ → Prop}
+     (F : Word → ℝ) (f : Plan → Word → ℝ) (hf : ∀ xs w, 0 ≤ f xs w)
+     (wit : ∀ w, F w ≠ 0 → ∃ xs, Legal (ok w) H 0 N xs ∧ F w ≤ f xs w)
+     {C : ℝ} (hc : 0 ≤ C)
+-    (bound : ∀ xs, avg N (f xs) ≤ C * exp (-4 * price logSegment logGap 0 xs)) :
+-    avg N F ≤ 2*C := by
++    (bound : ∀ xs, trial N (f xs) ≤ C * exp (-4 * price logSegment logGap 0 xs)) :
++    trial N F ≤ 2*C := by
+   have hu (w : Word) : F w ≤ catalog N N 0 (fun xs => f xs w) := by
+     by_cases hz : F w = 0
+     · rw [hz]
+@@ -80,7 +80,7 @@
+     have hl := length_charge h1
+     have hcov := (legal_bounds hx).2.2
+     exact hf'.trans (catalog_one (fun xs => hf xs w) hx (by omega))
+-  have hv := avg_mono N hu
++  have hv := trial_mono N hu
+   rw [catalog_avg] at hv
+   exact hv.trans (catalog_bound N N 0 hc bound)
+ 
+@@ -102,11 +102,11 @@
+ /-- Removing optimality costs only exp(4J) for the explicit catalog. -/
+ theorem pay_plan {d H N : ℕ} {ε c u K : ℝ} (hc : 0 < c) (he : 4*ε ≤ c/4)
+     (hK : 0 ≤ K) (f : Plan → Word → ℝ)
+-    (hb : ∀ xs, avg N (f xs) ≤ K * exp (-(3*c/4) * covered xs))
++    (hb : ∀ xs, trial N (f xs) ≤ K * exp (-(3*c/4) * covered xs))
+     (hs : ∀ xs w, f xs w ≠ 0 → allowed d H N ε xs w ∧ u ≤ covered xs) (xs : Plan) :
+-    avg N (f xs) ≤ K * exp (-(c/2) * u) * exp (-4 * price logSegment logGap 0 xs) := by
++    trial N (f xs) ≤ K * exp (-(c/2) * u) * exp (-4 * price logSegment logGap 0 xs) := by
+   by_cases hz : ∀ w, f xs w = 0
+-  · rw [show f xs = (fun _ => 0) from funext hz,avg_const]
++  · rw [show f xs = (fun _ => 0) from funext hz,trial_const]
+     positivity
+   obtain ⟨w,hw⟩ := not_forall.mp hz
+   obtain ⟨⟨_,hp⟩,hu⟩ := hs xs w hw
+@@ -119,12 +119,12 @@
+ 
+ /-- Fixed-list probability, before any sample-dependent optimization. -/
+ def ListProbability (d H N : ℕ) (ε c : ℝ) : Prop :=
+-  ∀ xs, avg N (fun w => mark (allowed d H N ε xs w)) ≤ exp (-c * covered xs)
++  ∀ xs, trial N (fun w => mark (allowed d H N ε xs w)) ≤ exp (-c * covered xs)
+ 
+ /-- The uniform tail (197). No sampling conditional on the stopping time. -/
+ theorem cover_tail {d H N : ℕ} {ε c : ℝ} (hc : 0 < c) (he : 4*ε ≤ c/4)
+     (hp : ListProbability d H N ε c) (u : ℝ) :
+-    avg N (fun w => mark (u ≤ cover d H N ε w)) ≤ 2 * exp (-(c/2)*u) := by
++    trial N (fun w => mark (u ≤ cover d H N ε w)) ≤ 2 * exp (-(c/2)*u) := by
+   let f : Plan → Word → ℝ := fun xs w =>
+     mark (allowed d H N ε xs w ∧ u ≤ covered xs)
+   have hn : ∀ xs w, 0 ≤ f xs w := fun _ _ => mark_nonneg _
+@@ -137,9 +137,9 @@
+     have hu : u ≤ (covered xs : ℝ) := by rw [heq]; exact hv
+     have ha : allowed d H N ε xs w := hx
+     exact ⟨xs,hx.1,by simp [f,mark,ha,hv,hu]⟩
+-  have hb (xs : Plan) : avg N (f xs) ≤ 1 * exp (-(3*c/4) * covered xs) := by
++  have hb (xs : Plan) : trial N (f xs) ≤ 1 * exp (-(3*c/4) * covered xs) := by
+     refine le_trans ?_ ((hp xs).trans ?_)
+-    · apply avg_mono
++    · apply trial_mono
+       intro w
+       simp only [f,mark]
+       by_cases ha : allowed d H N ε xs w
+@@ -153,7 +153,7 @@
+       allowed d H N ε xs w ∧ u ≤ covered xs := by
+     by_contra h
+     simp [f,mark,h] at hz
+-  have ha := avg_cover _ f hn hw (mul_nonneg zero_le_one (exp_pos _).le)
++  have ha := trial_cover _ f hn hw (mul_nonneg zero_le_one (exp_pos _).le)
+     (pay_plan hc he zero_le_one f hb hs)
+   simpa only [one_mul] using ha
+ 
+--- BridgeClose.lean
++++ BridgeClose.lean
+@@ -19,16 +19,7 @@
+   if ones (w.take (h*d)) ≤ j then score j x w else 0
+ 
+ def selected (d j h : ℕ) (x : ℤ) (E : Word → Prop) : ℝ :=
+-  avg ((h+1)*d) (fun w => mark (E w) * flag d j h x w)
+-
+-theorem selected_split (d j h : ℕ) (x : ℤ) (E : Word → Prop) :
+-    endpoint d j h x = selected d j h x (fun w => ¬E w) + selected d j h x E := by
+-  unfold selected
+-  rw [← avg_add]
+-  change avg _ (flag d j h x) = _
+-  apply congrArg (avg _)
+-  funext w
+-  by_cases h : E w <;> simp [mark,h]
++  trial ((h+1)*d) (fun w => mark (E w) * flag d j h x w)
+ 
+ def fixedGap (d N : ℕ) (H : ℕ → ℕ) (ε δ : ℝ) (i : ℕ) (xs : Plan)
+     (w : Word) : Prop :=
+@@ -44,7 +35,7 @@
+ def GapInput (d j h : ℕ) (x : ℤ) (H : ℕ → ℕ) (L : ℕ)
+     (K : ℕ → ℝ) (ε δ c A : ℝ) : Prop :=
+   ∀ i < L, ∀ xs, (∃ w, allowed d (H (i+1)) ((h+1)*d) ε xs w) →
+-    avg ((h+1)*d) (fixedCost d j h x H ε δ i xs) ≤
++    trial ((h+1)*d) (fixedCost d j h x H ε δ i xs) ≤
+       2 * exp ((-c+A*δ)*covered xs) * K i ^ (xs.length+1)
+ 
+ /-- A fixed admissible layout, charged before the union bound. -/
+@@ -53,7 +44,7 @@
+     (hh : StrictMono H) (hr : ∀ i, log (K i) / (H (i+1) : ℝ) ≤ c/8)
+     (hg : GapInput d j h x H L K ε δ c A)
+     (i : ℕ) (hi : i<L) (xs : Plan) :
+-    avg ((h+1)*d) (fixedCost d j h x H ε δ i xs) ≤
++    trial ((h+1)*d) (fixedCost d j h x H ε δ i xs) ≤
+       2 * K i * exp (-(3*c/4) * covered xs) := by
+   by_cases hz : ∃ w, allowed d (H (i+1)) ((h+1)*d) ε xs w
+   · refine (hg i hi xs hz).trans ?_
+@@ -76,7 +67,7 @@
+       funext w
+       have h0 : ¬fixedGap d ((h+1)*d) H ε δ i xs w := fun hw => hz ⟨w,hw.1⟩
+       simp [fixedCost,mark,h0]
+-    rw [he,avg_const]
++    rw [he,trial_const]
+     have hki := hk i
+     positivity
+ 
+@@ -89,7 +80,7 @@
+     (hh : StrictMono H) (hr : ∀ i, log (K i) / (H (i+1) : ℝ) ≤ c/8)
+     (hg : GapInput d j h x H L K ε δ c A) (u : ℝ)
+     (i : ℕ) (hi : i<L) :
+-    avg ((h+1)*d) (portion d j h x H ε δ u i) ≤
++    trial ((h+1)*d) (portion d j h x H ε δ u i) ≤
+       4 * K i * exp (-(c/2) * u) := by
+   let f := fun xs w =>
+     mark (fixedGap d ((h+1)*d) H ε δ i xs w ∧ u ≤ covered xs) * |flag d j h x w|
+@@ -103,9 +94,9 @@
+     obtain ⟨xs,hx,hu⟩ := ht
+     have ht : ∃ ys, fixedGap d ((h+1)*d) H ε δ i ys w ∧ u ≤ covered ys := ⟨xs,hx,hu⟩
+     exact ⟨xs,hx.1.1,by simp [portion,mark,f,ht,hx,hu]⟩
+-  have hb (xs : Plan) : avg ((h+1)*d) (f xs) ≤ 2*K i*exp (-(3*c/4) * covered xs) := by
++  have hb (xs : Plan) : trial ((h+1)*d) (f xs) ≤ 2*K i*exp (-(3*c/4) * covered xs) := by
+     refine le_trans ?_ (gap_pay hc ha hk hh hr hg i hi xs)
+-    apply avg_mono
++    apply trial_mono
+     intro w
+     unfold f fixedCost mark
+     by_cases ht : fixedGap d ((h+1)*d) H ε δ i xs w
+@@ -118,7 +109,7 @@
+       simp [f,mark,h0] at hz
+     exact ⟨hx.1.1,hx.2⟩
+   have hp : 0 ≤ 2*K i := mul_nonneg (by norm_num) (hk i).le
+-  have ht := avg_cover _ f hn hw (mul_nonneg hp (exp_pos _).le)
++  have ht := trial_cover _ f hn hw (mul_nonneg hp (exp_pos _).le)
+     (pay_plan hc he hp f hb hs)
+   exact ht.trans_eq (by ring)
+ 
+@@ -130,7 +121,7 @@
+     |selected d j h x (closeEvent d ((h+1)*d) H L ε δ u)| ≤
+       (∑ i ∈ range L, 4*K i) * exp (-(c/2) * u) := by
+   unfold selected
+-  refine (avg_abs _ _).trans ?_
++  refine (trial_abs _ _).trans ?_
+   have hn (w : Word) (i : ℕ) : 0 ≤ portion d j h x H ε δ u i w :=
+     mul_nonneg (mark_nonneg _) (abs_nonneg _)
+   have hm (w : Word) :
+@@ -147,8 +138,8 @@
+     · rw [show mark (closeEvent d ((h+1)*d) H L ε δ u w) = 0 by simp [mark,ht],
+         zero_mul,abs_zero]
+       exact sum_nonneg fun i _ => hn w i
+-  refine (avg_mono _ hm).trans ?_
+-  rw [avg_sum _ _ (portion d j h x H ε δ u),sum_mul]
++  refine (trial_mono _ hm).trans ?_
++  rw [trial_sum _ _ (portion d j h x H ε δ u),sum_mul]
+   exact sum_le_sum fun i hi => portion_pay hc ha he hk hh hr hg u i (mem_range.mp hi)
+ 
+ end MathFind.Bridge
+--- BridgeEnd.lean
++++ BridgeEnd.lean
+@@ -11,7 +11,7 @@
+ def cutoff (d j h : ℕ) (σ C : ℝ) := σ * (sizeLog d j h)^2 / C
+ 
+ def fee (d N : ℕ) (H : ℕ → ℕ) (L : ℕ) (ε δ u σ F : ℝ) (m : ℕ) :=
+-  exp (F*m) * avg N (fun w => mark
++  exp (F*m) * trial N (fun w => mark
+     (¬closeEvent d N H L ε δ u w ∧ σ*m ≤ cover d (H L) N ε w))
+ 
+ /-- The one common event actually needed from (191). We can forget
+@@ -31,7 +31,7 @@
+   have ht := cover_tail hc he hp ((1+δ)^L*(σ*m))
+   unfold fee
+   refine (mul_le_mul_of_nonneg_left (le_trans ?_ ht) (exp_pos _).le).trans ?_
+-  · apply avg_mono
++  · apply trial_mono
+     intro w
+     by_cases hh : ¬closeEvent d N H L ε δ u w ∧ σ*m ≤ cover d (H L) N ε w
+     · have ha : (1+δ)^L*(σ*m) ≤ cover d (H 0) N ε w :=
+@@ -63,34 +63,6 @@
+   rw [div_le_iff₀ hC]
+   linarith only [mul_le_mul_of_nonneg_left (ht m hm) hs.le]
+ 
+-/-- The optimized close event and its complement are recombined before
+-taking the infinite sum over the two independent integer indices. -/
+-theorem stopped_of_inputs {d L : ℕ} {H : ℕ → ℕ} {K : ℕ → ℝ} {ε δ σ F c C A : ℝ}
+-    {U : ℕ × ℕ → ℝ} (hd : 0 < d) (hc : 0 < c) (he : 4*ε ≤ c/4)
+-    (hδ : 0 < δ) (hl : 0 < L) (hL : F+1 < c/2*σ*(1+δ)^L) (hs : 0 < σ)
+-    (hC : 0 < C) (ha : A*δ ≤ c/8) (hk : ∀ i, 0 < K i)
+-    (hh : StrictMono H) (hr : ∀ i, log (K i) / (H (i+1) : ℝ) ≤ c/8)
+-    (hp : ∀ h : ℕ, ListProbability d (H 0) ((h+1)*d) ε c)
+-    (hu : Summable U)
+-    (hb : ∀ j h : ℕ, ∀ x : ℤ, x ≡ 1 [ZMOD 3] →
+-      Residual d j h x H L ε δ σ F C (U (j,h)))
+-    (hg : ∀ j h : ℕ, ∀ x : ℤ, x ≡ 1 [ZMOD 3] →
+-      GapInput d (j+1) h x H L K ε δ c A) :
+-    StoppedSeries d := by
+-  apply series_of_two_bounds hd hu (by positivity : 0 < 1/(2*C))
+-    (by positivity : 0 < c*σ/(2*C)) geoCost (∑ i ∈ range L, 4*K i)
+-  intro j h x hx
+-  let u := cutoff d j h σ C
+-  rw [selected_split d _ h x (closeEvent d ((h+1)*d) H L ε δ u)]
+-  refine (abs_add_le _ _).trans (add_le_add
+-    (outside_bound hc he hδ hl hL hs hC (hp h) (hb j h x hx)) ?_)
+-  have ha' := close_bound hc ha he hk hh hr (hg j h x hx) u
+-  have heq : -(c/2)*u = -(c*σ/(2*C))*(sizeLog d j h)^2 := by
+-    unfold u cutoff
+-    ring
+-  rw [heq] at ha'
+-  exact ha'
+-
+ /-- The deterministic list version uses the unoptimized weighted cost.
+ The sign has disappeared before a list is chosen. -/
+ def separatedCost (d j h : ℕ) (x : ℤ) (H J : ℕ) (ε A : ℝ) (xs : Plan) (w : Word) :=
+@@ -100,7 +72,7 @@
+ theorem fixed_to_gap {d j h L : ℕ} {x : ℤ} {H : ℕ → ℕ} {K : ℕ → ℝ}
+     {ε δ c A : ℝ} (ha : 0 ≤ A)
+     (hg : ∀ i < L, ∀ xs, (∃ w, allowed d (H (i+1)) ((h+1)*d) ε xs w) →
+-      avg ((h+1)*d) (separatedCost d j h x (H i) (H (i+1)) ε A xs) ≤
++      trial ((h+1)*d) (separatedCost d j h x (H i) (H (i+1)) ε A xs) ≤
+         2*exp (-c*covered xs)*K i^(xs.length+1)) :
+     GapInput d j h x H L K ε δ c A := by
+   intro i hi xs hx
+@@ -124,8 +96,8 @@
+       rw [hm,zero_mul]
+       exact mul_nonneg (exp_pos _).le (mul_nonneg
+         (mul_nonneg (mark_nonneg _) (exp_pos _).le) (abs_nonneg _))
+-  have hu := avg_mono N hh
+-  rw [avg_mul] at hu
++  have hu := trial_mono N hh
++  rw [trial_mul] at hu
+   refine hu.trans (le_trans (mul_le_mul_of_nonneg_left (hg i hi xs hx) (exp_pos _).le) ?_)
+   rw [show (-c+A*δ)*(covered xs:ℝ) = A*δ*covered xs + -c*covered xs by ring,exp_add]
+   exact le_of_eq (by ring)
+--- BridgeMain.lean
++++ BridgeMain.lean
+@@ -40,42 +40,8 @@
+   weighted : ∀ a b : ℕ, H₀ ≤ a → a < b →
+     ∀ j h : ℕ, ∀ x : ℤ, x ≡ 1 [ZMOD 3] →
+     ∀ xs : Plan, (∃ w, allowed d b ((h+1)*d) ε xs w) →
+-      avg ((h+1)*d) (separatedCost d (j+1) h x a b ε A xs) ≤
++      trial ((h+1)*d) (separatedCost d (j+1) h x a b ε A xs) ≤
+         2*exp (-c₀*covered xs)*K a^(xs.length+1)
+ 
+ variable {d : ℕ}
+-
+-theorem stopped_of_analytic (hd : 0 < d) (I : Inputs d) : StoppedSeries d := by
+-  let δ := c₀/8/I.A
+-  have ha := I.tilt_pos
+-  have hc := c₀_pos
+-  have hδ : 0 < δ := by unfold δ; positivity
+-  have had : I.A * δ ≤ c₀/8 := by
+-    unfold δ
+-    rw [mul_div_cancel₀ _ ha.ne']
+-  obtain ⟨L,hl,hL⟩ := choose_length hδ I.sigma_pos hc I.F
+-  obtain ⟨H,h0,hh,hr⟩ := thresholds hc I.K I.H₀
+-  obtain ⟨U,hu,hb⟩ := I.signed δ hδ L hl H h0 hh
+-  refine stopped_of_inputs (K := fun i => I.K (H i)) hd hc I.small hδ hl hL
+-    I.sigma_pos I.clock_pos had (fun i => I.cost_pos (H i)) hh hr
+-    (fun h => probability_verified d (H 0) ((h+1)*d) I.ε) hu hb ?_
+-  intro j h x hx
+-  apply fixed_to_gap ha.le
+-  intro i _ xs hw
+-  have hn : I.H₀ ≤ H i := h0 ▸ hh.monotone (Nat.zero_le i)
+-  exact I.weighted _ _ hn (hh (Nat.lt_succ_self i)) j h x hx xs hw
+-
+-theorem counts_of_analytic (hd : 0 < d) (I : Inputs d) :
+-    ∃ c C : ℝ, 0 < c ∧ ∀ k : ℕ, ∀ x : ℤ, ¬3 ∣ x →
+-       c*(4/3:ℝ)^k ≤ (countStar k x : ℝ) ∧
+-       (countStar k x : ℝ) ≤ C*(4/3:ℝ)^k :=
+-  counts_of_stopped hd (stopped_of_analytic hd I)
+-
+-theorem conjecture_prime_of_analytic (hd : 0 < d) (I : Inputs d) :
+-    ∃ c C : ℝ, 0 < c ∧ 0 < C ∧ ∀ k : ℕ, 0 < k →
+-      c*(4/3:ℝ)^k ≤ ((sInf (totals k) : ℕ) : ℝ) ∧
+-      sInf (totals k) < sSup (totals k) ∧
+-      ((sSup (totals k) : ℕ) : ℝ) ≤ C*(4/3:ℝ)^k :=
+-  conjecture_prime_of_stopped hd (stopped_of_analytic hd I)
+-
+ end MathFind.Bridge
+--- BridgeProbability.lean
++++ BridgeProbability.lean
+@@ -11,43 +11,48 @@
+ open Real Ternary.Cover
+ open scoped Classical
+ 
+-theorem avg_eqOn (k : ℕ) {f g : Word → ℝ} (he : ∀ w, w.length=k → f w=g w) :
+-    avg k f = avg k g := by
++theorem trial_eqOn (k : ℕ) {f g : Word → ℝ} (he : ∀ w, w.length=k → f w=g w) :
++    trial k f = trial k g := by
+   induction k generalizing f g with
+   | zero => exact he [] rfl
+   | succ k ih =>
+-    rw [avg,avg]
++    rw [trial,trial]
+     congr 2
+     · exact ih (fun w hw => he (false::w) (by simp [hw]))
+     · exact ih (fun w hw => he (true::w) (by simp [hw]))
+ 
+-theorem avg_cat (a b : ℕ) (f : Word → ℝ) :
+-    avg (a+b) f = avg a (fun u => avg b (fun v => f (u++v))) := by
++theorem trial_cat (a b : ℕ) (f : Word → ℝ) :
++    trial (a+b) f = trial a (fun u => trial b (fun v => f (u++v))) := by
+   induction a generalizing f with
+-  | zero => simp only [Nat.zero_add,avg,List.nil_append]
++  | zero => simp only [Nat.zero_add,trial,List.nil_append]
+   | succ a ih =>
+-    rw [Nat.succ_add,avg,ih,ih]
+-    simp only [avg,List.cons_append]
++    rw [Nat.succ_add,trial,ih,ih]
++    simp only [trial,List.cons_append]
+ 
+-def density (n r : ℕ) : ℝ := (39/37:ℝ)^r * (74/75:ℝ)^n
++def massTilt : ℝ := ordQ*(74/75) + ordP*(78/75)
++theorem tilt_pos : 0 < massTilt := by unfold massTilt; have := ordP_pos; have := ordQ_pos; positivity
++theorem tilt_le : massTilt ≤ 1 := by unfold massTilt; linarith [ord_add, ordP_le]
++def density (n r : ℕ) : ℝ := (39/37:ℝ)^r * (74/75:ℝ)^n / massTilt^n
+ 
+-theorem density_pos (n r : ℕ) : 0 < density n r := by unfold density; positivity
++theorem density_pos (n r : ℕ) : 0 < density n r := by unfold density; have := tilt_pos; positivity
+ 
+-theorem density_mean (n : ℕ) : avg n (fun w => density n (ones w)) = 1 := by
++theorem density_mean (n : ℕ) : trial n (fun w => density n (ones w)) = 1 := by
+   induction n with
+-  | zero => simp [avg,density,ones]
++  | zero => simp [trial,density,ones]
+   | succ n ih =>
+     have h0 (w : Word) : density (n+1) (ones (false::w)) =
+-        (74/75:ℝ) * density n (ones w) := by
++        (74/75:ℝ) / massTilt * density n (ones w) := by
+       simp only [density,ones,pow_succ]
+       ring
+     have h1 (w : Word) : density (n+1) (ones (true::w)) =
+-        (78/75:ℝ) * density n (ones w) := by
++        (78/75:ℝ) / massTilt * density n (ones w) := by
+       simp only [density,ones,pow_succ]
+       ring
+-    rw [avg]
+-    simp only [h0,h1,avg_mul,ih]
+-    norm_num
++    rw [trial]
++    simp only [h0,h1,trial_mul,ih]
++    field_simp [tilt_pos.ne']
++    unfold massTilt
++    ring
+ 
+ theorem density_high {n r : ℕ} (h : 13*n ≤ 50*r) :
+     1 ≤ exp (-(1/40000:ℝ)*n) * density n r := by
+@@ -56,10 +61,11 @@
+   have hp := (MathFind.UpperTail.likelihood h).trans
+     (pow_le_pow_left₀ (by norm_num) hl n)
+   rw [← Real.exp_nat_mul, mul_comm (n:ℝ)] at hp
+-  refine le_trans (le_of_eq ?_) (mul_le_mul_of_nonneg_right hp (density_pos _ _).le)
++  refine le_trans ?_ (mul_le_mul_of_nonneg_right hp (density_pos _ _).le)
+   unfold density
+-  rw [mul_mul_mul_comm,← mul_pow,← mul_pow]
++  rw [← mul_div_assoc,mul_mul_mul_comm,← mul_pow,← mul_pow]
+   norm_num
++  exact (one_le_inv₀ (pow_pos tilt_pos n)).mpr (pow_le_one₀ tilt_pos.le tilt_le)
+ 
+ def bank (w : Word) : Plan → ℝ
+   | [] => 1
+@@ -93,20 +99,20 @@
+ on the bits in the gaps. The layout itself is fixed here. -/
+ theorem bank_mean {ok : ℕ → ℕ → Prop} {H a N : ℕ} {xs : Plan}
+     (h : Legal ok H a N xs) (u : Word) (hu : u.length=a) :
+-    avg (N-a) (fun w => bank (u++w) xs) = 1 := by
++    trial (N-a) (fun w => bank (u++w) xs) = 1 := by
+   induction xs generalizing a u with
+-  | nil => simpa only [bank] using avg_const (N-a) 1
++  | nil => simpa only [bank] using trial_const (N-a) 1
+   | cons x xs ih =>
+     obtain ⟨l,r⟩ := x
+     obtain ⟨hal,hlr,_,_,ht⟩ := h
+     have hr := (legal_bounds ht).1.trans (legal_bounds ht).2.1
+-    rw [show N-a = (l-a)+((r-l)+(N-r)) by omega,avg_cat]
+-    have eq : avg (l-a) (fun g => avg (r-l+(N-r)) (fun w =>
+-        bank (u++(g++w)) ((l,r)::xs))) = avg (l-a) (fun _ => 1) := by
+-      apply avg_eqOn
++    rw [show N-a = (l-a)+((r-l)+(N-r)) by omega,trial_cat]
++    have eq : trial (l-a) (fun g => trial (r-l+(N-r)) (fun w =>
++        bank (u++(g++w)) ((l,r)::xs))) = trial (l-a) (fun _ => 1) := by
++      apply trial_eqOn
+       intro g hg
+-      rw [avg_cat]
+-      refine (avg_eqOn (r-l) (g := fun v => density (r-l) (ones v)) ?_).trans (density_mean _)
++      rw [trial_cat]
++      refine (trial_eqOn (r-l) (g := fun v => density (r-l) (ones v)) ?_).trans (density_mean _)
+       intro v hv
+       have h1 : (u++g).length=l := by rw [List.length_append]; omega
+       have h2 : ((u++g)++v).length=r := by rw [List.length_append]; omega
+@@ -115,8 +121,8 @@
+         rw [← List.append_assoc u g,← List.append_assoc (u++g),bank,
+           count_window (u++g) v w h1 h2]
+       simp_rw [he]
+-      rw [avg_mul,ih ht _ h2,mul_one]
+-    exact eq.trans (avg_const (l-a) 1)
++      rw [trial_mul,ih ht _ h2,mul_one]
++    exact eq.trans (trial_const (l-a) 1)
+ 
+ /-- The entire probability input to (197) at c0=1/40000. -/
+ theorem probability_verified (d H N : ℕ) (ε : ℝ) :
+@@ -124,7 +130,7 @@
+   intro xs
+   by_cases hn : ∃ w, allowed d H N ε xs w
+   · obtain ⟨v,hv,_⟩ := hn
+-    have hm : avg N (fun w => bank w xs) = 1 := by
++    have hm : trial N (fun w => bank w xs) = 1 := by
+       simpa only [Nat.sub_zero,List.nil_append] using bank_mean hv [] rfl
+     have h (w : Word) : mark (allowed d H N ε xs w) ≤
+         exp (-(1/40000:ℝ)*covered xs) * bank w xs := by
+@@ -133,12 +139,12 @@
+         exact bank_high hp.1
+       · rw [show mark (allowed d H N ε xs w) = 0 by simp [mark,hp]]
+         exact mul_nonneg (exp_pos _).le (bank_pos _ _).le
+-    exact (avg_mono N h).trans_eq (by rw [avg_mul,hm,mul_one])
++    exact (trial_mono N h).trans_eq (by rw [trial_mul,hm,mul_one])
+   · have hz (w : Word) : mark (allowed d H N ε xs w) = 0 := by
+       have hh : ¬allowed d H N ε xs w := fun h => hn ⟨w,h⟩
+       simp [mark,hh]
+     simp_rw [hz]
+-    rw [avg_const]
++    rw [trial_const]
+     positivity
+ 
+ end MathFind.Bridge
+--- Clipped.lean
++++ Clipped.lean
+@@ -63,29 +63,29 @@
+ 
+ /-- The average over the unread suffix is the selector used at a cut. -/
+ def onPrefix (N m : ℕ) (f : Word → ℝ) (u : Word) :=
+-  avg (N-m) (fun v => f (u++v))
++  trial (N-m) (fun v => f (u++v))
+ 
+ theorem factor_prefix {m N : ℕ} (hm : m ≤ N) (f g : Word → ℝ) :
+-    avg N (fun w => f w * g (w.take m)) =
+-      avg m (fun u => onPrefix N m f u * g u) := by
+-  have h := avg_cat m (N-m) (fun w => f w * g (w.take m))
++    trial N (fun w => f w * g (w.take m)) =
++      trial m (fun u => onPrefix N m f u * g u) := by
++  have h := trial_cat m (N-m) (fun w => f w * g (w.take m))
+   rw [Nat.add_sub_of_le hm] at h
+   rw [h]
+-  apply avg_eqOn
++  apply trial_eqOn
+   intro u hu
+   have h0 (v : Word) : (u++v).take m = u := by rw [← hu,List.take_left]
+   have he (v : Word) : f (u++v)*g ((u++v).take m) = g u*f (u++v) := by
+     rw [h0,mul_comm]
+   simp_rw [he]
+-  rw [avg_mul,mul_comm]
++  rw [trial_mul,mul_comm]
+   rfl
+ 
+ def blockTerm (d n i h : ℕ) (x : ℤ) (f : Word → ℝ) : ℝ :=
+-  avg ((h+1)*d) (fun u => onPrefix (n*d) ((h+1)*d) f u * flag d i h x u)
++  trial ((h+1)*d) (fun u => onPrefix (n*d) ((h+1)*d) f u * flag d i h x u)
+ 
+ theorem clipped_identity (d n j : ℕ) (x : ℤ) (f : Word → ℝ) :
+-    avg (n*d) (fun w => f w * probe (min j (ones w)) x w) =
+-      avg (n*d) f + ∑ i ∈ range j, ∑ h ∈ range n, blockTerm d n i h x f := by
++    trial (n*d) (fun w => f w * probe (min j (ones w)) x w) =
++      trial (n*d) f + ∑ i ∈ range j, ∑ h ∈ range n, blockTerm d n i h x f := by
+   let B := fun i h (w : Word) => f w * flag d i h x (w.take ((h+1)*d))
+   have he (w : Word) (hw : w.length = n*d) :
+       f w * probe (min j (ones w)) x w =
+@@ -95,11 +95,11 @@
+     apply sum_congr rfl
+     intro i _
+     rw [score_blocks d i n x w hw,mul_sum]
+-  rw [avg_eqOn _ he,avg_add,avg_sum _ _ (fun i w => ∑ h ∈ range n, B i h w)]
++  rw [trial_eqOn _ he,trial_add,trial_sum _ _ (fun i w => ∑ h ∈ range n, B i h w)]
+   congr 1
+   apply sum_congr rfl
+   intro i _
+-  rw [avg_sum _ _ (B i)]
++  rw [trial_sum _ _ (B i)]
+   apply sum_congr rfl
+   intro h hh
+   exact factor_prefix (Nat.mul_le_mul_right d (show h+1 ≤ n from mem_range.mp hh))
+@@ -111,10 +111,10 @@
+     (hf : ∀ w, f w ≤ 1) (he : Summable E) (hn : ∀ p, 0 ≤ E p)
+     (hb : ∀ i h, h < n → ∀ x : ℤ, |blockTerm d n i h x f| ≤ E (i,h))
+     (j : ℕ) (x : ℤ) :
+-    avg (n*d) (fun w => f w * probe (min j (ones w)) x w) ≤ 1 + ∑' p, E p := by
++    trial (n*d) (fun w => f w * probe (min j (ones w)) x w) ≤ 1 + ∑' p, E p := by
+   rw [clipped_identity,he.tsum_prod]
+   apply add_le_add
+-  · exact (avg_mono (n*d) (g := fun _ => 1) hf).trans_eq (avg_const _ _)
++  · exact (trial_mono (n*d) (g := fun _ => 1) hf).trans_eq (trial_const _ _)
+   · refine le_trans ?_ (he.prod.sum_le_tsum (range j)
+       (fun i _ => tsum_nonneg (fun h => hn (i,h))))
+     apply sum_le_sum
+--- FreePrice.lean
++++ FreePrice.lean
+@@ -9,12 +9,12 @@
+ open MathFind.Bridge Finset Real
+ open scoped Classical
+ 
+-def unitMass (n r : ℕ) : ℝ := (3/4)^n * (1/3)^r
++def unitMass (n r : ℕ) : ℝ := ordQ^n * (ordQ/3)^r
+ 
+-theorem avg_words (n : ℕ) (f : Word → ℝ) :
+-    avg n f = ∑ w ∈ words n, unitMass n (ones w) * f w := by
++theorem trial_words (n : ℕ) (f : Word → ℝ) :
++    trial n f = ∑ w ∈ words n, unitMass n (ones w) * f w := by
+   induction n generalizing f with
+-  | zero => simp [avg,words,unitMass,ones]
++  | zero => simp [trial,words,unitMass,ones]
+   | succ n ih =>
+     have hh : Disjoint ((words n).image (fun w => false::w))
+         ((words n).image (fun w => true::w)) := by
+@@ -23,7 +23,7 @@
+       obtain ⟨v,_,rfl⟩ := mem_image.mp h₁
+       simp at h₂
+     rw [words,sum_union hh,sum_image (by intro a _ b _ e; simpa using e),
+-        sum_image (by intro a _ b _ e; simpa using e),avg,ih,ih,mul_sum,mul_sum]
++        sum_image (by intro a _ b _ e; simpa using e),trial,ih,ih,mul_sum,mul_sum]
+     apply congrArg₂ (· + ·)
+     · apply sum_congr rfl
+       intro w _
+@@ -31,7 +31,7 @@
+       ring
+     · apply sum_congr rfl
+       intro w _
+-      rw [ones,unitMass,unitMass,pow_succ,pow_succ (1/3:ℝ)]
++      rw [ones,unitMass,unitMass,pow_succ,pow_succ (ordQ/3),ordP]
+       ring
+ 
+ def population (d N r : ℕ) (c : Cell) :=
+@@ -40,7 +40,7 @@
+ theorem population_mass (d N r : ℕ) (c : Cell) :
+     atom d N (fun w => mark (ones w = r)) c =
+       (population d N r c : ℝ) * unitMass N r := by
+-  rw [atom,avg_words,population,← nsmul_eq_mul,← sum_const,sum_filter]
++  rw [atom,trial_words,population,← nsmul_eq_mul,← sum_const,sum_filter]
+   apply sum_congr rfl
+   intro w _
+   by_cases he : sig d N w = c
+@@ -107,23 +107,4 @@
+   rw [← card_image_of_injOn (compact_inj hd)]
+   exact (card_le_univ _).trans (by simp)
+ 
+-def freePrice (d N r : ℕ) :=
+-  ∑ c ∈ cells d N, max (population d N r c : ℝ) (3^r) * unitMass N r
+-
+-theorem free_price_le {d : ℕ} (hd : 0 < d) (n r : ℕ) :
+-    freePrice d (n*d) r ≤ rowMass (n*d) r + ((d:ℝ)+1)^n * (3/4:ℝ)^(n*d) := by
+-  have he : (3:ℝ)^r * unitMass (n*d) r = (3/4:ℝ)^(n*d) := by
+-    rw [unitMass,mul_left_comm,← mul_pow]
+-    norm_num
+-  have hh (c : Cell) : max (population d (n*d) r c : ℝ) (3^r) * unitMass (n*d) r ≤
+-      (population d (n*d) r c : ℝ) * unitMass (n*d) r + (3/4:ℝ)^(n*d) := by
+-    rw [← he,← add_mul]
+-    apply mul_le_mul_of_nonneg_right _ (by unfold unitMass; positivity)
+-    exact max_le (le_add_of_nonneg_right (by positivity)) (le_add_of_nonneg_left (by positivity))
+-  unfold freePrice
+-  refine (sum_le_sum (fun c _ => hh c)).trans ?_
+-  rw [sum_add_distrib,population_sum,sum_const,nsmul_eq_mul]
+-  exact add_le_add_right (mul_le_mul_of_nonneg_right
+-    (by exact_mod_cast number_cells hd n) (by positivity)) _
+-
+ end MathFind.Signed
+--- GapSelector.lean
++++ GapSelector.lean
+@@ -37,9 +37,9 @@
+     (hm : m ≤ N) (hu : u.length=m) (d H : ℕ) (ε : ℝ) :
+     |onPrefix N m (penalty d H N ε A) u| ≤ penalty d H m ε A u := by
+   unfold onPrefix
+-  refine (avg_abs _ _).trans ?_
+-  refine le_trans ?_ (avg_const (N-m) (penalty d H m ε A u)).le
+-  apply avg_mono
++  refine (trial_abs _ _).trans ?_
++  refine le_trans ?_ (trial_const (N-m) (penalty d H m ε A u)).le
++  apply trial_mono
+   intro v
+   rw [abs_of_pos (show 0 < penalty d H N ε A (u++v) from exp_pos _)]
+   exact penalty_prefix ha hm hu d H ε v
+@@ -49,7 +49,7 @@
+     (N H : ℕ) (ε A : ℝ) :
+     onPrefix N m (penalty d H N ε A) u = onPrefix N m (penalty d H N ε A) v := by
+   unfold onPrefix
+-  apply congrArg (avg _)
++  apply congrArg (trial _)
+   funext t
+   unfold penalty
+   rw [cover_visible (visible_append he hu hv hd t N) H ε]
+@@ -59,12 +59,12 @@
+     (ha : 0 ≤ A) (hF : F+1 ≤ A*σ)
+     (hs : ∀ w : Word, w.length=N → |z w| ≤ penalty d H N ε A w)
+     (m : ℕ) :
+-    exp (F*m) * avg N (fun w => |z w| * mark (σ*m ≤ cover d H N ε w)) ≤
++    exp (F*m) * trial N (fun w => |z w| * mark (σ*m ≤ cover d H N ε w)) ≤
+       2 * exp (-(m:ℝ)) := by
+-  have havg : avg N (fun w => |z w| * mark (σ*m ≤ cover d H N ε w)) ≤
++  have havg : trial N (fun w => |z w| * mark (σ*m ≤ cover d H N ε w)) ≤
+       exp (-A*(σ*m)) := by
+-    refine le_trans ?_ (avg_const N (exp (-A*(σ*m)))).le
+-    apply avg_mono_on
++    refine le_trans ?_ (trial_const N (exp (-A*(σ*m)))).le
++    apply trial_mono_on
+     intro w hw
+     unfold mark
+     split
+@@ -126,7 +126,7 @@
+     (hd : 0 < d) (hc : 0 < C) (ha : 0 ≤ A) (hF : F+1 ≤ A*σ)
+     (hb : VisibleBound d H₀ ε σ F C) (hh : H₀ ≤ H) :
+     ∃ K : ℝ, 0 < K ∧ ∀ N : ℕ, d ∣ N → ∀ j : ℕ, ∀ x : ℤ,
+-      avg N (fun w => exp (-A*cover d H N ε w)*probe (min j (ones w)) x w) ≤ K := by
++      trial N (fun w => exp (-A*cover d H N ε w)*probe (min j (ones w)) x w) ≤ K := by
+   obtain ⟨E,he,hn,ht⟩ := weighted_array hd hc ha hF hb hh
+   refine ⟨1+∑' p, E p,add_pos_of_pos_of_nonneg zero_lt_one (tsum_nonneg hn),?_⟩
+   intro N hN j x
+--- HighCode.lean
++++ HighCode.lean
+@@ -112,22 +112,22 @@
+     exact (List.cons.inj he).2
+   rw [codes,sum_union hd,sum_image hi,sum_add_distrib]
+ 
+-/-- At fixed time and with the 3^R bias, the gaps have constant weight
+-(3/4)^k. This accounts for every possible trailing run of zero bits. -/
+-theorem avg_gap (k : ℕ) (f : List ℕ → ℝ) :
+-    avg k (fun w => (3:ℝ)^ones w * f (encode w)) =
+-      (3/4:ℝ)^k * ∑ g ∈ codes k, f g := by
++/-- At fixed time and with the (3/ordQ)^R bias, the gaps have constant weight
++ordQ^k. This accounts for every possible trailing run of zero bits. -/
++theorem trial_gap (k : ℕ) (f : List ℕ → ℝ) :
++    trial k (fun w => (3/ordQ:ℝ)^ones w * f (encode w)) =
++      ordQ^k * ∑ g ∈ codes k, f g := by
+   induction k generalizing f with
+-  | zero => simp [avg,ones,encode_nil,codes]
++  | zero => simp [trial,ones,encode_nil,codes]
+   | succ k ih =>
+     let G := fun g : List ℕ => f g + f ((k+1-g.sum)::g)
+-    rw [avg_cat]
+-    refine (avg_eqOn k
+-      (g := fun w => (3/4:ℝ) * ((3:ℝ)^ones w * G (encode w))) ?_).trans ?_
++    rw [trial_cat]
++    refine (trial_eqOn k
++      (g := fun w => ordQ * ((3/ordQ:ℝ)^ones w * G (encode w))) ?_).trans ?_
+     · intro w hw
+-      simp only [avg,ones_append,ones,encode_zero,encode_one,hw,G,add_zero,pow_succ]
+-      ring
+-    · rw [avg_mul,ih,codes_step,pow_succ']
++      simp only [trial,ones_append,ones,encode_zero,encode_one,hw,G,add_zero,pow_succ,ordP]
++      field_simp [ordQ_pos.ne']
++    · rw [trial_mul,ih,codes_step,pow_succ']
+       exact (mul_assoc _ _ _).symm
+ 
+ end MathFind.Bridge.High
+--- HighLift.lean
++++ HighLift.lean
+@@ -31,19 +31,19 @@
+ 
+ /-- Each exact fibre of real words receives precisely its cardinal mass. -/
+ theorem full_fibre (k r : ℕ) (x : ℤ) :
+-    avg k (fibre r r x) =
+-      (MathFind.UpperTail.count k r (x : ZMod (3^r)) : ℝ) * (3/4:ℝ)^k := by
++    trial k (fibre r r x) =
++      (MathFind.UpperTail.count k r (x : ZMod (3^r)) : ℝ) * ordQ^k * ordQ^r := by
+   let f := fun g : List ℕ => if g.length=r ∧ residue r g=(x : ZMod (3^r)) then (1:ℝ) else 0
+-  have he (w : Word) : fibre r r x w = 3^ones w * f (encode w) := by
++  have he (w : Word) : fibre r r x w = (3/ordQ)^ones w * f (encode w) * ordQ^r := by
+     by_cases hr : ones w=r
+     · by_cases hx : hit r x w
+       · have hz := (hit_iff_gap r x w).mp hx
+-        simp [fibre,mark,probe,f,(encode_ok w).2.2,hr,hx,hz]
++        simp [fibre,mark,probe,f,(encode_ok w).2.2,hr,hx,hz,div_pow,ordQ_pos.ne']
+       · have hz := mt (hit_iff_gap r x w).mpr hx
+-        simp [fibre,mark,probe,f,(encode_ok w).2.2,hr,hx,hz]
++        simp [fibre,mark,probe,f,(encode_ok w).2.2,hr,hx,hz,div_pow]
+     · simp [fibre,mark,f,(encode_ok w).2.2,hr]
+-  rw [show fibre r r x = fun w => 3^ones w * f (encode w) from funext he,avg_gap,
+-    count_eq_codes,mul_comm ((Finset.card _):ℝ)]
++  rw [show fibre r r x = fun w => ordQ^r * ((3/ordQ)^ones w * f (encode w)) from funext fun w => (he w).trans (mul_comm ..),trial_mul,trial_gap,
++    count_eq_codes,mul_comm ((Finset.card _):ℝ),mul_comm _ (ordQ^r)]
+   congr 1
+   unfold f
+   rw [← sum_filter,sum_const,nsmul_eq_mul,mul_one]
+@@ -97,7 +97,7 @@
+ /-- One of the three children has at least its parent's normalized density.
+ Repeating this gives a full-precision witness without a loss in the exponent. -/
+ theorem lift_fibre (k r j : ℕ) (hj : j ≤ r) (x : ℤ) :
+-    ∃ y : ℤ, avg k (fibre r j x) ≤ avg k (fibre r r y) := by
++    ∃ y : ℤ, trial k (fibre r j x) ≤ trial k (fibre r r y) := by
+   generalize he : r-j=n
+   induction n generalizing j x with
+   | zero =>
+@@ -106,9 +106,9 @@
+     exact ⟨x,le_rfl⟩
+   | succ n ih =>
+     have ht : j < r := by omega
+-    have hh := avg_mono k (split_fibre ht x)
+-    rw [avg_mul,avg_add,avg_add] at hh
+-    have hm : ∃ y : ℤ, avg k (fibre r j x) ≤ avg k (fibre r (j+1) y) := by
++    have hh := trial_mono k (split_fibre ht x)
++    rw [trial_mul,trial_add,trial_add] at hh
++    have hm : ∃ y : ℤ, trial k (fibre r j x) ≤ trial k (fibre r (j+1) y) := by
+       by_contra! h
+       linarith only [hh,h x,h (x+3^j),h (x-3^j)]
+     obtain ⟨v,hv⟩ := hm
+@@ -116,8 +116,8 @@
+     exact ⟨u,hv.trans hu⟩
+ 
+ theorem clipped_count (k r j : ℕ) (x : ℤ) :
+-    ∃ y : ZMod (3^r), avg k (fibre r (min j r) x) ≤
+-      (MathFind.UpperTail.count k r y : ℝ) * (3/4:ℝ)^k := by
++    ∃ y : ZMod (3^r), trial k (fibre r (min j r) x) ≤
++      (MathFind.UpperTail.count k r y : ℝ) * ordQ^k * ordQ^r := by
+   obtain ⟨y,hy⟩ := lift_fibre k r _ (min_le_right j r) x
+   exact ⟨y,hy.trans_eq (full_fibre k r y)⟩
+ 
+--- HighSections.lean
++++ HighSections.lean
+@@ -12,11 +12,11 @@
+ 
+ /-- Split by the exact count, before applying any maximum over target classes. -/
+ theorem sum_fibres (k j : ℕ) (x : ℤ) (good : ℕ → Prop) [DecidablePred good] :
+-    avg k (fun w => mark (good (ones w)) * probe (min j (ones w)) x w) =
++    trial k (fun w => mark (good (ones w)) * probe (min j (ones w)) x w) =
+       ∑ r ∈ (range (k+1)).filter good,
+-        avg k (fibre r (min j r) x) := by
+-  rw [← avg_sum k _ (fun r => fibre r (min j r) x)]
+-  apply avg_eqOn
++        trial k (fibre r (min j r) x) := by
++  rw [← trial_sum k _ (fun r => fibre r (min j r) x)]
++  apply trial_eqOn
+   intro w hw
+   have h : ones w ∈ range (k+1) := mem_range.mpr (by have := ones_le_length w; omega)
+   simp only [fibre,mark]
+@@ -26,22 +26,34 @@
+ 
+ /-- The set of accepted counts is arbitrary. Both tails of the binomial
+ law may reuse this theorem. The witness at count r can depend on r. -/
+-theorem avg_le_counts (k j : ℕ) (x : ℤ) (good : ℕ → Prop) [DecidablePred good] :
++theorem trial_le_counts (k j : ℕ) (x : ℤ) (good : ℕ → Prop) [DecidablePred good] :
+     ∃ y : (r : ℕ) → ZMod (3^r),
+-      avg k (fun w => mark (good (ones w)) * probe (min j (ones w)) x w) ≤
+-        ∑ r ∈ (range (k+1)).filter good, (MathFind.UpperTail.count k r (y r) : ℝ) * (3/4:ℝ)^k := by
++      trial k (fun w => mark (good (ones w)) * probe (min j (ones w)) x w) ≤
++        ∑ r ∈ (range (k+1)).filter good, (MathFind.UpperTail.count k r (y r) : ℝ) * ordQ^k * ordQ^r := by
+   rw [sum_fibres]
+   choose y hy using fun r => clipped_count k r j x
+-  exact ⟨y, sum_le_sum fun r _ => hy r⟩
++  refine ⟨y, sum_le_sum fun r hr => ?_⟩
++  exact hy r
+ 
+ theorem high_word_eventually :
+     ∀ᶠ k : ℕ in atTop, ∀ (j : ℕ) (x : ℤ),
+-      avg k (fun w => highMark k w * probe (min j (ones w)) x w) ≤ exp (-c₀*k) := by
++      trial k (fun w => highMark k w * probe (min j (ones w)) x w) ≤ exp (-c₀*k) := by
+   filter_upwards [MathFind.UpperTail.upper_tail] with k h
+   intro j x
+-  obtain ⟨y,hy⟩ := avg_le_counts k j x (fun r => 13*k ≤ 50*r)
++  obtain ⟨y,hy⟩ := trial_le_counts k j x (fun r => 13*k ≤ 50*r)
+   have h' : -(k:ℝ)/40000 = -c₀*k := by unfold c₀; ring
+-  exact hy.trans ((h y).trans_eq (by rw [h']))
++  refine hy.trans (le_trans ?_ ((h y).trans_eq (by rw [h'])))
++  apply sum_le_sum
++  intro r hr
++  have ht : 13*k ≤ 50*r := (mem_filter.mp hr).2
++  rw [mul_assoc,← pow_add]
++  apply mul_le_mul_of_nonneg_left _ (by positivity)
++  apply le_of_pow_le_pow_left₀ (n:=50) (by positivity) (by norm_num)
++  rw [← pow_mul,← pow_mul,mul_comm k 50,pow_mul (3/4:ℝ)]
++  refine (pow_le_pow_of_le_one ordQ_pos.le ordQ_le
++    (by omega : 63*k ≤ (k+r)*50)).trans ?_
++  rw [pow_mul]
++  exact pow_le_pow_left₀ (pow_nonneg ordQ_pos.le _) ((pow_le_pow_left₀ ordQ_pos.le ordQ_range.2.le _).trans (by norm_num)) _
+ 
+ theorem high_mark_window {d a b : ℕ} (hab : a < b) (ha : d ∣ a) (hb : d ∣ b)
+     (u v t : Word) (hu : u.length=a) (hv : v.length=b-a) :
+--- IntervalCost.lean
++++ IntervalCost.lean
+@@ -57,28 +57,28 @@
+   · rw [show probe j x (u++v) = 0 by simp [probe,hh]]
+     exact mul_nonneg (probe_nonneg _ _ _) (probe_nonneg _ _ _)
+ 
+-theorem avg_mono_on (n : ℕ) {f g : Word → ℝ}
+-    (h : ∀ w : Word, w.length=n → f w ≤ g w) : avg n f ≤ avg n g := by
++theorem trial_mono_on (n : ℕ) {f g : Word → ℝ}
++    (h : ∀ w : Word, w.length=n → f w ≤ g w) : trial n f ≤ trial n g := by
+   induction n generalizing f g with
+   | zero => exact h [] rfl
+   | succ n ih =>
+-    rw [avg,avg]
++    rw [trial,trial]
+     exact add_le_add
+-      (mul_le_mul_of_nonneg_left (ih (fun w hw => h (false::w) (by simp [hw]))) (by norm_num))
+-      (mul_le_mul_of_nonneg_left (ih (fun w hw => h (true::w) (by simp [hw]))) (by norm_num))
++      (mul_le_mul_of_nonneg_left (ih (fun w hw => h (false::w) (by simp [hw]))) ordQ_pos.le)
++      (mul_le_mul_of_nonneg_left (ih (fun w hw => h (true::w) (by simp [hw]))) ordP_pos.le)
+ 
+ def SectionBound (a b : ℕ) (F : Word → ℝ) (K : ℝ) : Prop :=
+   ∀ u : Word, u.length=a → ∃ f : Word → ℝ, (∀ v, 0 ≤ f v) ∧
+     (∀ v : Word, v.length=b-a → ∀ t, F ((u++v)++t) ≤ f v) ∧
+-    ∀ j x, avg (b-a) (fun v => f v * probe (min j (ones v)) x v) ≤ K
++    ∀ j x, trial (b-a) (fun v => f v * probe (min j (ones v)) x v) ≤ K
+ 
+ def Through (a N : ℕ) (F : Word → ℝ) (K : ℝ) : Prop :=
+   ∀ u : Word, u.length=a → ∀ j x,
+-    avg (N-a) (fun v => F (u++v) * probe j x v) ≤ K
++    trial (N-a) (fun v => F (u++v) * probe j x v) ≤ K
+ 
+ theorem through_end (N : ℕ) : Through N N (fun _ => 1) 1 := by
+   intro u _ j x
+-  rw [Nat.sub_self,avg,one_mul]
++  rw [Nat.sub_self,trial,one_mul]
+   cases j <;> simp [probe,ones]
+ 
+ theorem prepend {a b N : ℕ} {F G J : Word → ℝ} {K L : ℝ}
+@@ -87,18 +87,18 @@
+     (hj : ∀ w, J w ≤ F w * G w) : Through a N J (K*L) := by
+   intro u hu j x
+   obtain ⟨f,hp,hd,hb⟩ := hf u hu
+-  rw [show N-a = (b-a)+(N-b) by omega,avg_cat]
++  rw [show N-a = (b-a)+(N-b) by omega,trial_cat]
+   refine le_trans ?_ (mul_le_mul_of_nonneg_right (hb j x) hl)
+-  rw [mul_comm _ L,← avg_mul]
+-  apply avg_mono_on
++  rw [mul_comm _ L,← trial_mul]
++  apply trial_mono_on
+   intro v hv
+   have he : (u++v).length=b := by rw [List.length_append]; omega
+   obtain ⟨y,hy⟩ := peel j x v
+   rw [mul_comm L]
+   refine le_trans ?_ (mul_le_mul_of_nonneg_left (hg (u++v) he (j-ones v) y)
+     (mul_nonneg (hp v) (probe_nonneg _ _ _)))
+-  rw [← avg_mul]
+-  apply avg_mono
++  rw [← trial_mul]
++  apply trial_mono
+   intro t
+   rw [← List.append_assoc]
+   have hJ := (hj ((u++v)++t)).trans (mul_le_mul_of_nonneg_right (hd v hv t) (hn _))
+@@ -123,15 +123,15 @@
+ 
+ theorem through_flag {N : ℕ} {F : Word → ℝ} {K : ℝ} (hn : ∀ w, 0 ≤ F w)
+     (hf : Through 0 N F K) (d j h : ℕ) (x : ℤ) :
+-    avg N (fun w => F w * |flag d j h x w|) ≤ 2*K := by
+-  have hl (l : ℕ) : avg N (fun w => F w * probe l x w) ≤ K := by
++    trial N (fun w => F w * |flag d j h x w|) ≤ 2*K := by
++  have hl (l : ℕ) : trial N (fun w => F w * probe l x w) ≤ K := by
+     simpa using hf [] rfl l x
+   have he (w : Word) : F w * |flag d j h x w| ≤
+       F w * probe (j+1) x w + F w * probe j x w := by
+     rw [← mul_add]
+     exact mul_le_mul_of_nonneg_left (flag_pay _ _ _ _ _) (hn _)
+-  refine (avg_mono N he).trans ?_
+-  rw [avg_add,two_mul]
++  refine (trial_mono N he).trans ?_
++  rw [trial_add,two_mul]
+   exact add_le_add (hl _) (hl _)
+ 
+ end MathFind.Bridge
+--- IntervalMain.lean
++++ IntervalMain.lean
+@@ -75,13 +75,13 @@
+ theorem separated_of_sections {d H J j h : ℕ} {x : ℤ} {K ε A : ℝ} {xs : Plan}
+     (hk : 0 < K) (hg : GapSections d H ε A K) (hb : HighSections d J)
+     (hw : ∃ w, allowed d J ((h+1)*d) ε xs w) :
+-    avg ((h+1)*d) (separatedCost d j h x H J ε A xs) ≤
++    trial ((h+1)*d) (separatedCost d j h x H J ε A xs) ≤
+         2*exp (-c₀*covered xs)*K^(xs.length+1) := by
+   obtain ⟨v,hv,_⟩ := hw
+   have hp := through_layout hk hg hb (dvd_zero d) (dvd_mul_left d (h+1)) hv
+   rw [mul_assoc]
+   refine le_trans ?_ (through_flag (paid_nonneg _ _ _ _ _ _ _ _) hp d j h x)
+-  apply avg_mono
++  apply trial_mono
+   intro w
+   unfold separatedCost paidLayout gapMass
+   apply mul_le_mul_of_nonneg_right _ (abs_nonneg _)
+@@ -130,18 +130,4 @@
+   signed := I.signed
+   weighted := fun a b ha hab _ _ _ _ _ hw =>
+     separated_of_sections (I.cost_pos a) (I.gap a ha) (I.high b (ha.trans hab.le)) hw
+-
+-theorem counts_of_segments {d : ℕ} (hd : 0 < d) (I : SegmentInputs d) :
+-    ∃ c C : ℝ, 0 < c ∧ ∀ k : ℕ, ∀ x : ℤ, ¬3 ∣ x →
+-       c*(4/3:ℝ)^k ≤ (countStar k x : ℝ) ∧
+-       (countStar k x : ℝ) ≤ C*(4/3:ℝ)^k :=
+-  counts_of_analytic hd (analytic I)
+-
+-theorem conjecture_prime_of_segments {d : ℕ} (hd : 0 < d) (I : SegmentInputs d) :
+-    ∃ c C : ℝ, 0 < c ∧ 0 < C ∧ ∀ k : ℕ, 0 < k →
+-      c*(4/3:ℝ)^k ≤ ((sInf (totals k) : ℕ) : ℝ) ∧
+-      sInf (totals k) < sSup (totals k) ∧
+-      ((sSup (totals k) : ℕ) : ℝ) ≤ C*(4/3:ℝ)^k :=
+-  conjecture_prime_of_analytic hd (analytic I)
+-
+ end MathFind.Bridge
+--- LayoutGrid.lean
++++ LayoutGrid.lean
+@@ -42,7 +42,7 @@
+     refinedMass d p (sig d (span p) w) =
+       atom d (span p) (fun _ => 1) (sig d (span p) w) := by
+   unfold refinedMass atom
+-  apply avg_eqOn
++  apply trial_eqOn
+   intro v _
+   split
+   next he =>
+--- LayoutMass.lean
++++ LayoutMass.lean
+@@ -17,48 +17,48 @@
+   | [], _ => True
+   | (t,r)::p, w => ones (w.take t) = r ∧ agrees p (w.drop t)
+ 
+-def rowMass (t r : ℕ) : ℝ := (Nat.choose t r : ℝ) * (3/4)^t * (1/3)^r
++def rowMass (t r : ℕ) : ℝ := (Nat.choose t r : ℝ) * ordQ^t * (ordQ/3)^r
+ 
+ def layoutMass (p : Layout) := (p.map (fun a => rowMass a.1 a.2)).prod
+ 
+ theorem row_mass (t r : ℕ) :
+-    avg t (fun w => mark (ones w = r)) = rowMass t r := by
++    trial t (fun w => mark (ones w = r)) = rowMass t r := by
+   induction t generalizing r with
+-  | zero => cases r <;> simp [avg,mark,ones,rowMass]
++  | zero => cases r <;> simp [trial,mark,ones,rowMass]
+   | succ t ih =>
+-    rw [avg]
++    rw [trial]
+     cases r with
+     | zero =>
+-      simp only [ones,Nat.succ_ne_zero,show mark False = 0 by simp [mark],avg_const,ih]
++      simp only [ones,Nat.succ_ne_zero,show mark False = 0 by simp [mark],trial_const,ih]
+       simp [rowMass,pow_succ]
+       ring
+     | succ r =>
+       simp only [ones,Nat.succ_inj,ih]
+-      simp only [rowMass,Nat.choose_succ_succ,Nat.cast_add,pow_succ]
++      simp only [rowMass,Nat.choose_succ_succ,Nat.cast_add,pow_succ,ordP]
+       ring
+ 
+ theorem mark_and (P Q : Prop) : mark (P ∧ Q) = mark P * mark Q := by
+   by_cases h : P <;> simp [mark,h]
+ 
+ theorem merged_mass (p : Layout) :
+-    avg (span p) (fun w => mark (agrees p w)) = layoutMass p := by
++    trial (span p) (fun w => mark (agrees p w)) = layoutMass p := by
+   induction p with
+-  | nil => simp [span,avg,mark,agrees,layoutMass]
++  | nil => simp [span,trial,mark,agrees,layoutMass]
+   | cons tr p ih =>
+     obtain ⟨t,r⟩ := tr
+     have ht : span ((t,r)::p) = t + span p := by simp [span]
+     have hp : layoutMass ((t,r)::p) = rowMass t r * layoutMass p := by simp [layoutMass]
+-    rw [ht,hp,avg_cat]
++    rw [ht,hp,trial_cat]
+     have he (u : Word) (hu : u.length = t) :
+-        avg (span p) (fun v => mark (agrees ((t,r)::p) (u++v))) =
++        trial (span p) (fun v => mark (agrees ((t,r)::p) (u++v))) =
+           layoutMass p * mark (ones u = r) := by
+       have hh (v : Word) :
+           mark (agrees ((t,r)::p) (u++v)) = mark (ones u = r) * mark (agrees p v) := by
+         rw [agrees,← hu,List.take_left,List.drop_left,mark_and]
+       simp_rw [hh]
+-      rw [avg_mul,ih,mul_comm]
+-    rw [avg_eqOn t (g:=fun u => layoutMass p * mark (ones u = r)) he,
+-        avg_mul,row_mass,mul_comm]
++      rw [trial_mul,ih,mul_comm]
++    rw [trial_eqOn t (g:=fun u => layoutMass p * mark (ones u = r)) he,
++        trial_mul,row_mass,mul_comm]
+ 
+ def refinedMass (d : ℕ) (p : Layout) (c : Cell) :=
+   atom d (span p) (fun w => mark (agrees p w)) c
+@@ -73,7 +73,7 @@
+ theorem refine_absent {d : ℕ} {p : Layout} {c : Cell} (hc : c ∉ cells d (span p)) :
+     refinedMass d p c = 0 := by
+   unfold refinedMass atom
+-  refine (avg_eqOn _ (g := fun _ => 0) ?_).trans (avg_const _ _)
++  refine (trial_eqOn _ (g := fun _ => 0) ?_).trans (trial_const _ _)
+   intro w hw
+   have ht : sig d (span p) w ≠ c := fun h => hc (h ▸ cell_mem d hw)
+   rw [ite_eq_right ht]
+--- Marked/Estimates.lean
++++ Marked/Estimates.lean
+@@ -22,8 +22,8 @@
+     (∀ u v : Word, u.length = (h+1)*d → v.length = (h+1)*d →
+       visible d ((h+1)*d) u v → z u = z v) →
+     ∃ bins : Finset ℕ, (∀ m ∈ bins, (sizeLog d (j-1) h)^2 ≤ C*m) ∧
+-      |avg ((h+1)*d) (fun w => z w * flag d j h x w)| ≤
+-        B * MathFind.Bridge.decay d r (j,h) + ∑ m ∈ bins, exp (F*m) * avg ((h+1)*d)
++      |trial ((h+1)*d) (fun w => z w * flag d j h x w)| ≤
++        B * MathFind.Bridge.decay d r (j,h) + ∑ m ∈ bins, exp (F*m) * trial ((h+1)*d)
+           (fun w => |z w| * mark (σ*m ≤ cover d H ((h+1)*d) ε w))
+ 
+ /-- Keep the phase gap fixed before choosing H. In particular neither the
+@@ -105,7 +105,7 @@
+     (z : Word → ℝ) (hz : ∀ w, |z w| ≤ 1)
+     (hv : ∀ a b, visible d ((h+1)*d) a b → z a = z b) :
+     let E := closeEvent d ((h+1)*d) H L ε δ (cutoff d j h σ (4*C))
+-    |avg ((h+1)*d) (fun w => z w * mark (¬E w) * flag d j h x w)| ≤
++    |trial ((h+1)*d) (fun w => z w * mark (¬E w) * flag d j h x w)| ≤
+       B * MathFind.Bridge.decay d r (j,h) +
+         geoCost * MathFind.Bridge.decay d (1/(2*(4*C))) (j,h) := by
+   let N := (h+1)*d
+@@ -140,7 +140,7 @@
+   -- can be dropped because we have already used the signed estimate.
+   unfold MathFind.Bridge.fee
+   apply mul_le_mul_of_nonneg_left _ (exp_pos _).le
+-  apply avg_mono
++  apply trial_mono
+   intro w
+   change |f w| * mark (σ*m ≤ cover d (H L) N ε w) ≤
+     mark (¬E w ∧ σ*m ≤ cover d (H L) N ε w)
+@@ -154,10 +154,10 @@
+     (hh : StrictMono H) (hr : ∀ i, log (K i) / (H (i+1) : ℝ) ≤ c₀/8)
+     (hg : GapInput d j h x H L K ε δ c₀ A) (u : ℝ)
+     (z : Word → ℝ) (hz : ∀ w, |z w| ≤ 1) :
+-    |avg ((h+1)*d) (fun w =>
++    |trial ((h+1)*d) (fun w =>
+         z w * mark (closeEvent d ((h+1)*d) H L ε δ u w) * flag d j h x w)| ≤
+       (∑ i ∈ range L, 4*K i) * exp (-(c₀/2) * u) := by
+-  refine (avg_abs _ _).trans ?_
++  refine (trial_abs _ _).trans ?_
+   have hn (w : Word) (i : ℕ) : 0 ≤ portion d j h x H ε δ u i w :=
+     mul_nonneg (mark_nonneg _) (abs_nonneg _)
+   -- Choose a witness only for this word. Summing the nonnegative portions over
+@@ -178,8 +178,8 @@
+       exact sum_nonneg fun i _ => hn w i
+   -- The test has disappeared from the majorant. The unmarked payment estimate
+   -- now applies to each of the finitely many portions.
+-  refine (avg_mono _ hm).trans ?_
+-  rw [avg_sum _ _ (portion d j h x H ε δ u),sum_mul]
++  refine (trial_mono _ hm).trans ?_
++  rw [trial_sum _ _ (portion d j h x H ε δ u),sum_mul]
+   exact sum_le_sum fun i hi => portion_pay c₀_pos ha he hk hh hr hg u i (mem_range.mp hi)
+ 
+ end Collatz.Marked
+--- Marked/Statement.lean
++++ Marked/Statement.lean
+@@ -2,8 +2,8 @@
+ 
+ /-!
+ The sampling space consists of all Boolean words, including those which
+-do not represent legal paths from x. In MathFind.Bridge.avg each false
+-bit has probability 3/4 and each true bit has probability 1/4.
++do not represent legal paths from x. In MathFind.Bridge.trial each false
++bit has probability ordQ and each true bit has probability ordP.
+ -/
+ set_option autoImplicit false
+ noncomputable section
+@@ -91,7 +91,7 @@
+ value is outside the expectation, so cancellation within a history is kept. -/
+ def Estimate (d : ℕ) (K c : ℝ) : Prop :=
+   ∀ j h : ℕ, ∀ x : ℤ, ∀ Z : (Fin (h+1) → ℕ) → ℝ, (∀ v, |Z v| ≤ 1) →
+-    |avg ((h+1)*d) (fun w => Z (history d h w) * increment d j h x w)| ≤
++    |trial ((h+1)*d) (fun w => Z (history d h w) * increment d j h x w)| ≤
+       errorBound d K c j h
+ 
+ end Collatz.Marked
+--- Marked/Uniform.lean
++++ Marked/Uniform.lean
+@@ -37,7 +37,7 @@
+     ∃ K c : ℝ, 0 < K ∧ 0 < c ∧ ∀ j h : ℕ, ∀ x : ℤ, ∀ z : Word → ℝ,
+       (∀ w, |z w| ≤ 1) →
+       (∀ a b, visible d ((h+1)*d) a b → z a = z b) →
+-      |avg ((h+1)*d) (fun w => z w * flag d j h x w)| ≤ K * decay d c (j,h) := by
++      |trial ((h+1)*d) (fun w => z w * flag d j h x w)| ≤ K * decay d c (j,h) := by
+   obtain ⟨H₀,σ,r,hs,hr,hbins⟩ := quantitative_bins hd
+   let F := multiplier d
+   let C := coefficient d
+@@ -90,7 +90,7 @@
+       z w * mark (¬E w) * flag d j h x w + z w * mark (E w) * flag d j h x w := by
+     by_cases hw : E w <;> simp [mark,hw]
+   simp_rw [split]
+-  rw [avg_add]
++  rw [trial_add]
+   -- The absolute estimate produces an exponential in u. Replacing u by its
+   -- definition puts the three errors on the same squared-log scale.
+   have hi := inside haδ allowance_small (fun i => hK (H i)) hh hprice hg u z hz
+--- Marked.lean
++++ Marked.lean
+@@ -28,7 +28,7 @@
+ /-- Unnormalized signed mass of a single history. Taking the absolute
+ value after grouping leaves cancellation within the history intact. -/
+ def mass (d j h : ℕ) (x : ℤ) (v : Fin (h+1) → ℕ) : ℝ :=
+-  avg ((h+1)*d) (fun w => if history d h w = v then increment d j h x w else 0)
++  trial ((h+1)*d) (fun w => if history d h w = v then increment d j h x w else 0)
+ 
+ /-- Pick the sign of each mass independently on any finite set of histories,
+ and zero off the set. There is no factor for the number of histories. -/
+@@ -43,9 +43,9 @@
+   have hz (v) : |Z v| ≤ 1 := by unfold Z sign; split_ifs <;> norm_num
+   refine le_trans ?_ ((le_abs_self _).trans (hb j h x Z hz))
+   let f := fun v w => sign v * (if history d h w = v then increment d j h x w else 0)
+-  have he (v) : |mass d j h x v| = avg ((h+1)*d) (f v) := by
++  have he (v) : |mass d j h x v| = trial ((h+1)*d) (f v) := by
+     unfold f
+-    rw [avg_mul]
++    rw [trial_mul]
+     change _ = sign v * mass d j h x v
+     by_cases hn : mass d j h x v < 0
+     · simp [sign,hn,abs_of_neg hn]
+@@ -53,8 +53,8 @@
+   -- On any given word the indicators are disjoint. After exchanging two finite
+   -- sums the inner sum is just Z times the increment.
+   simp_rw [he]
+-  rw [← avg_sum _ s f]
+-  apply avg_mono
++  rw [← trial_sum _ s f]
++  apply trial_mono
+   intro w
+   simp [f, Z, mul_ite, ite_mul]
+ 
+--- OneInput.lean
++++ OneInput.lean
+@@ -15,24 +15,4 @@
+     (hv : VisibleBound d H₀ ε σ F C) : Nonempty (SegmentInputs d) := by
+   obtain ⟨M,hm⟩ := high_sections_threshold
+   exact segment_data hd hs hc he hv ⟨M,fun J hj => hm J hj d⟩
+-
+-theorem counts_of_visible {d H₀ : ℕ} {ε σ F C : ℝ}
+-    (hd : 0 < d) (hs : 0 < σ) (hc : 0 < C) (he : 4*ε ≤ c₀/4)
+-    (hv : VisibleBound d H₀ ε σ F C) :
+-    ∃ c C' : ℝ, 0 < c ∧ ∀ k : ℕ, ∀ x : ℤ, ¬3 ∣ x →
+-       c*(4/3:ℝ)^k ≤ (countStar k x : ℝ) ∧
+-       (countStar k x : ℝ) ≤ C'*(4/3:ℝ)^k := by
+-  obtain ⟨I⟩ := data_of_visible hd hs hc he hv
+-  exact counts_of_segments hd I
+-
+-theorem conjecture_prime_of_visible {d H₀ : ℕ} {ε σ F C : ℝ}
+-    (hd : 0 < d) (hs : 0 < σ) (hc : 0 < C) (he : 4*ε ≤ c₀/4)
+-    (hv : VisibleBound d H₀ ε σ F C) :
+-    ∃ c C' : ℝ, 0 < c ∧ 0 < C' ∧ ∀ k : ℕ, 0 < k →
+-      c*(4/3:ℝ)^k ≤ ((sInf (totals k) : ℕ) : ℝ) ∧
+-      sInf (totals k) < sSup (totals k) ∧
+-      ((sSup (totals k) : ℕ) : ℝ) ≤ C'*(4/3:ℝ)^k := by
+-  obtain ⟨I⟩ := data_of_visible hd hs hc he hv
+-  exact conjecture_prime_of_segments hd I
+-
+ end MathFind.Bridge
+--- Profile/Block.lean
++++ Profile/Block.lean
+@@ -5,7 +5,7 @@
+ 
+ The unpruned weight on a length-n word is 3 to the number of successes
+ if its endpoint is integral, and zero otherwise. The Bernoulli factors
+-then make all integral words equally heavy. We compare this weight with
++then give integral words weight q^(h+j). We compare this weight with
+ the one at the preceding block boundary.
+ 
+ It would be too expensive to sum over all possible histories. Instead
+@@ -75,34 +75,34 @@
+ 
+ /-- The unpruned expectation with an arbitrary observable on words. -/
+ def full (k : ℕ) (x : ℤ) (G : Word → ℝ) : ℝ :=
+-  avg k (fun w => G w * raw x w)
++  trial k (fun w => G w * raw x w)
+ 
+ /-- One increment compares the true extended history with a fresh block
+ of independent trials appended to the *unpruned* earlier measure. -/
+ def BlockBound (d : ℕ) (B c : ℝ) : Prop :=
+   ∀ h : ℕ, ∀ x : ℤ, ∀ G : Word → ℝ, Reads d (h*d+d) G →
+-    |full (h*d+d) x G - full (h*d) x (fun u => avg d (fun v => G (u++v)))| ≤
++    |full (h*d+d) x G - full (h*d) x (fun u => trial d (fun v => G (u++v)))| ≤
+       B * rate c (h*d)
+ 
+ /-- Factor out the prefix weight, leaving the full new block in the test. -/
+ private theorem fresh (k d : ℕ) (x : ℤ) (G : Word → ℝ) :
+-    full k x (fun u => avg d (fun v => G (u++v))) =
+-      avg (k+d) (fun w => G w * raw x (w.take k)) := by
++    full k x (fun u => trial d (fun v => G (u++v))) =
++      trial (k+d) (fun w => G w * raw x (w.take k)) := by
+   unfold full
+-  rw [avg_cat]
+-  apply avg_eqOn
++  rw [trial_cat]
++  apply trial_eqOn
+   intro u hu
+   simp only [← hu, List.take_left]
+-  rw [mul_comm, ← avg_mul]
+-  exact avg_eqOn _ fun v _ => mul_comm _ _
++  rw [mul_comm, ← trial_mul]
++  exact trial_eqOn _ fun v _ => mul_comm _ _
+ 
+ /-- Exact expansion of the signed discrepancy. Later we take absolute
+ values separately for each trit, after averaging over all words. -/
+ theorem block_expansion (d h : ℕ) (x : ℤ) (G : Word → ℝ) :
+-    full (h*d+d) x G - full (h*d) x (fun u => avg d (fun v => G (u++v))) =
+-    ∑ j ∈ range (h*d+d), avg (h*d+d) (fun w => G w * flag d j h x w) := by
+-  rw [fresh, full, ← avg_sub, ← avg_sum _ _ (fun j w => G w * flag d j h x w)]
+-  apply avg_eqOn
++    full (h*d+d) x G - full (h*d) x (fun u => trial d (fun v => G (u++v))) =
++    ∑ j ∈ range (h*d+d), trial (h*d+d) (fun w => G w * flag d j h x w) := by
++  rw [fresh, full, ← trial_sub, ← trial_sum _ _ (fun j w => G w * flag d j h x w)]
++  apply trial_eqOn
+   intro w hw
+   rw [← mul_sub, ← mul_sum, ← hw, block_difference]
+ 
+@@ -158,12 +158,12 @@
+   intro l x G hg
+   obtain ⟨Z,hz,hv,he⟩ := extend_test hg
+   have term (j : ℕ) :
+-      |avg (l*d+d) (fun w => G w * flag d j l x w)| ≤ K * rate c (l*d+d) := by
++      |trial (l*d+d) (fun w => G w * flag d j l x w)| ≤ K * rate c (l*d+d) := by
+     have e := h j l x Z hz (by rw [Nat.succ_mul]; exact hv)
+     rw [Nat.succ_mul] at e
+-    have hz' : avg (l*d+d) (fun w => G w * flag d j l x w) =
+-        avg (l*d+d) (fun w => Z w * flag d j l x w) :=
+-      avg_eqOn _ fun w hw => by rw [he w hw]
++    have hz' : trial (l*d+d) (fun w => G w * flag d j l x w) =
++        trial (l*d+d) (fun w => Z w * flag d j l x w) :=
++      trial_eqOn _ fun w hw => by rw [he w hw]
+     rw [hz']
+     exact e.trans (mul_le_mul_of_nonneg_left (drop_trit hc _ _ _) hK.le)
+   -- There are at most l*d+d new scores. Pay this factor only after the estimate
+--- Profile/Probe.lean
++++ Profile/Probe.lean
+@@ -88,13 +88,13 @@
+ /-- What one complete block from y pays above a fresh Bernoulli block.
+ Both sides test the number of successes, with no pruning on the left. -/
+ def excess (d : ℕ) (g : ℕ → ℝ) (y : ℤ) : ℝ :=
+-  paths d y (fun w _ => g (ones w)) - avg d (fun w => g (ones w))
++  paths d y (fun w _ => g (ones w)) - trial d (fun w => g (ones w))
+ 
+ /-- Regroup the two averages by the same prefix. Keeping the signed
+ difference inside the prefix sum is essential for the next comparison. -/
+ theorem probe_identity (k d : ℕ) (x : ℤ) (Z : Word → ℝ) (g : ℕ → ℝ) :
+     full (k+d) x (probe k Z g) -
+-      full k x (fun u => avg d (fun v => probe k Z g (u++v))) =
++      full k x (fun u => trial d (fun v => probe k Z g (u++v))) =
+     observe k x Z (excess d g) := by
+   -- Cut at the old endpoint. In the first summand the suffix still tests
+   -- integrality there. In the other summand it is independent of the endpoint.
+@@ -102,7 +102,7 @@
+   apply paths_congr
+   intro u hu y
+   simp_rw [probe_append Z g hu]
+-  rw [paths_mul, avg_mul, excess, mul_sub]
++  rw [paths_mul, trial_mul, excess, mul_sub]
+ 
+ /-- The block estimate therefore bounds each of these rewards. -/
+ theorem excess_bound {d : ℕ} {B c : ℝ} (hb : BlockBound d B c)
+@@ -145,7 +145,7 @@
+ theorem rotated_excess {d : ℕ} {B c : ℝ} (hB : 0 < B) (hc : 0 < c)
+     (hb : BlockBound d B c) {g : ℕ → ℝ} (hg : ∀ i, |g i| ≤ 1) (r : ℕ) :
+     Small d c (fun y => excess d g (2^(r*d)*y)) := by
+-  have hq : 0 < q := by norm_num [q]
++  have hq : 0 < q := ordQ_pos
+   refine ⟨B / q^(r*d), by positivity, ?_⟩
+   intro h x Z hz
+   -- The zero-count event on the intervening blocks is visible. Its only possible
+--- Profile/Step.lean
++++ Profile/Step.lean
+@@ -1,4 +1,4 @@
+-import Profile.Residue
++import Profile.Suffix
+ 
+ /-!
+ # The one-tick histogram estimate
+@@ -7,11 +7,7 @@
+ at the *beginning*. The test in this file sees only the total number of
+ ones, so a fixed prefix simply translates its argument.
+ 
+-Next work in the unpruned tree. A last odd step is possible in one
+-residue class modulo three. The trit estimate therefore controls the
+-difference between that step and a fresh Bernoulli trial. Comparing
+-pruned and unpruned histograms at both depths finishes the proof.
+-There is no assertion about the next bit given a particular path.
++This port stops at the signed endpoint estimate.
+ -/
+ set_option autoImplicit false
+ noncomputable section
+@@ -26,18 +22,6 @@
+ theorem Test.reads {Z : ℕ → ℝ} (hz : Test Z) {d k : ℕ} (hk : d ∣ k) :
+     Reads d k (fun w => Z (ones w)) :=
+   ⟨fun _ _ => hz _, fun _ _ hu hv h => congrArg Z (visible_ones h hu hv hk)⟩
+-
+-/-- Applying the one-trial kernel to a test is dual to convolving a
+-histogram with the two masses 3/4 at zero and 1/4 at one. -/
+-def next (Z : ℕ → ℝ) (i : ℕ) : ℝ := q * Z i + 1/4 * Z (i+1)
+-
+-/-- The weighted average of two bounded values is still bounded. -/
+-theorem Test.next {Z : ℕ → ℝ} (hz : Test Z) : Test (Profile.next Z) := by
+-  intro i
+-  rw [Profile.next, q]
+-  have h := abs_le.mp (hz i)
+-  have h' := abs_le.mp (hz (i+1))
+-  exact abs_le.mpr (by constructor <;> linarith)
+ 
+ /-- Weighted sum for the actual pruned level, before normalization.
+ Thus the histogram itself is recovered by the singleton tests. -/
+@@ -60,11 +44,20 @@
+     have h₁ := ih ((2*x-1)/3) (fun i => Z (i+1)) (fun _ => hz _)
+     have hpos : 0 ≤ 2^r * a := by positivity
+     unfold observe at *
+-    rw [Nat.succ_add, paths, pow_succ]
+-    simp only [ones, q]
+-    split <;> rw [abs_le] <;> constructor <;>
+-      linarith only [hpos, (abs_le.mp h₀).1, (abs_le.mp h₀).2,
+-        (abs_le.mp h₁).1, (abs_le.mp h₁).2]
++    rw [Nat.succ_add, paths, pow_succ (2:ℝ) r]
++    simp only [ones]
++    have hh (u v : ℝ) (hu : |u| ≤ 2^r*a) (hv : |v| ≤ 2^r*a) :
++        |q*u+q^2*v| ≤ 2^r*2*a := by
++      have hq : 0 ≤ q := ordQ_pos.le
++      have hq' : q ≤ 1 := ordQ_le
++      refine (abs_add_le _ _).trans ?_
++      rw [abs_mul, abs_of_nonneg hq, abs_mul, abs_of_nonneg (sq_nonneg q)]
++      have h₁ := (mul_le_of_le_one_left (abs_nonneg u) hq').trans hu
++      have h₂ := (mul_le_of_le_one_left (abs_nonneg v) (pow_le_one₀ (n:=2) hq hq')).trans hv
++      linarith only [h₁,h₂]
++    split
++    · exact hh _ _ h₀ h₁
++    · simpa using hh _ 0 h₀ (by simpa using hpos)
+ 
+ /-- Every depth is a short prefix followed by an integral number of
+ blocks. The losses caused by the prefix are paid in the constants,
+@@ -103,48 +96,4 @@
+   unfold pruneError
+   ring
+ 
+-/-- Cut immediately before the final tick, *before pruning*. Doubling
+-always works. The odd inverse requires exactly y ≡ −1 modulo three.
+-Relative to the fresh trial its weight error is (3·indicator − 1)/4. -/
+-theorem last_tick (k : ℕ) (x : ℤ) (Z : ℕ → ℝ) :
+-    allHist (k+1) x Z - allHist k x (next Z) =
+-      1/4 * observe k x (fun w => Z (ones w + 1)) (bias 1) := by
+-  unfold allHist observe
+-  rw [full_paths, full_paths, paths_cut, ← paths_sub, ← paths_mul]
+-  apply paths_congr
+-  intro w _ y
+-  simp only [paths, ones_append, ones, add_zero, next, bias, pow_one, q]
+-  split_ifs <;> first | omega | ring
+-
+-/-- A uniform norm estimate stated in dual form. For fixed k and x
+-take Z to be the sign of the discrepancy in each bin to recover the
+-sum of absolute masses. There is no factor one half in this norm. -/
+-def OneStep (B c : ℝ) : Prop :=
+-  ∀ k : ℕ, ∀ x : ℤ, ∀ Z : ℕ → ℝ, Test Z →
+-    |hist (k+1) x Z - hist k x (next Z)| ≤ B * rate c k
+-
+-/-- Assemble the three errors. No limit theorem or assumption on the
+-size of a pruned tree enters the one-step estimate. -/
+-theorem one_step : ∃ B c : ℝ, 0 < B ∧ 0 < c ∧ OneStep B c := by
+-  obtain ⟨K,c,hK,hc,hb⟩ := blocks Marked.block_settings
+-  have hd : 0 < (2:ℕ)^60 := by positivity
+-  have he : Even ((2:ℕ)^60) := even_iff_two_dvd.mpr (dvd_pow_self _ (by decide))
+-  -- Apply the two endpoint probes independently. The first removes dead leaves.
+-  -- The second selects the class where the last odd inverse exists.
+-  obtain ⟨A,hA,ha⟩ := (prune_small hd he hK hc hb).all_depths hd hc
+-  obtain ⟨D,hD,ht⟩ := (trit_small hd hK hc hb turns_block).all_depths hd hc
+-  refine ⟨2*A+D/6, c/2, by positivity, by positivity, ?_⟩
+-  intro k x Z hz
+-  -- Two pruning comparisons and a trit cost scaled by (2/3)·(1/4).
+-  -- Pay the pruning error at both depths, then the residue error at k against
+-  -- the translated test i ↦ Z(i+1). The latter enters with factor (2/3)/4.
+-  have h₁ := (ha (k+1) x Z hz).trans (mul_le_mul_of_nonneg_left
+-    (rate_mono (by positivity) (show k ≤ k+1 by omega)) hA.le)
+-  have h₂ := ha k x (next Z) hz.next
+-  have h₃ := ht k x (fun i => Z (i+1)) (fun _ => hz _)
+-  rw [← prune_identity] at h₁ h₂
+-  have e := last_tick k x Z
+-  rw [abs_le] at h₁ h₂ h₃ ⊢
+-  constructor <;> linarith only [h₁.1,h₁.2,h₂.1,h₂.2,h₃.1,h₃.2,e]
+-
+ end Collatz.Profile
+--- Profile/Suffix.lean
++++ Profile/Suffix.lean
+@@ -22,7 +22,7 @@
+ def exactly (i m : ℕ) : ℝ := if m = i then 1 else 0
+ 
+ /-- The probability of exactly i successes in n independent trials. -/
+-def chance (n i : ℕ) : ℝ := avg n (fun w => exactly i (ones w))
++def chance (n i : ℕ) : ℝ := trial n (fun w => exactly i (ones w))
+ 
+ /-- Entering a success leaves the test for the remaining count. -/
+ private theorem after_one (m i : ℕ) : exactly (i+1) (m+1) = exactly i m := by
+@@ -36,12 +36,12 @@
+ /-- The same word has probability q^n under the independent law. -/
+ theorem chance_zero (n : ℕ) : chance n 0 = q^n := by
+   induction n with
+-  | zero => simp [chance,avg,exactly,ones]
++  | zero => simp [chance,trial,exactly,ones]
+   | succ n ih =>
+     unfold chance at *
+-    rw [avg]
++    rw [trial]
+     have h (m : ℕ) : exactly 0 (m+1) = 0 := by simp [exactly]
+-    simp only [ones, h, avg_const]
++    simp only [ones, h, trial_const]
+     rw [ih, pow_succ']
+     unfold q
+     ring
+@@ -49,21 +49,22 @@
+ /-- Separate the first trial. This formula includes counts beyond the
+ support and will also be used for the all-success event. -/
+ theorem chance_step (n i : ℕ) :
+-    chance (n+1) (i+1) = q * chance n (i+1) + 1/4 * chance n i := by
+-  simp only [chance, avg, ones, after_one, q]
++    chance (n+1) (i+1) = q * chance n (i+1) + ordP * chance n i := by
++  simp only [chance, trial, ones, after_one, q]
+ 
+ /-- The one-success event always has positive probability once there
+ is at least one place for that success. -/
+ theorem chance_one_pos {n : ℕ} (hn : 0 < n) : 0 < chance n 1 := by
+-  have hq : 0 < q := by norm_num [q]
++  have hq : 0 < q := ordQ_pos
+   induction n with
+   | zero => omega
+   | succ n ih =>
+     rw [chance_step, chance_zero]
+     have h : 0 ≤ chance n 1 := by
+       by_cases he : n = 0
+-      · simp [he,chance,avg,ones,exactly]
++      · simp [he,chance,trial,ones,exactly]
+       exact (ih (by omega)).le
++    have := ordP_pos
+     positivity
+ 
+ /-- For inverse paths one success in the first position is possible only
+@@ -71,7 +72,7 @@
+ private theorem single_step (n : ℕ) (x : ℤ) :
+     paths (n+1) x (fun w _ => exactly 1 (ones w)) =
+       q * paths n (2*x) (fun w _ => exactly 1 (ones w)) +
+-      if 3 ∣ 2*x-1 then q * q^n else 0 := by
++      if 3 ∣ 2*x-1 then q^2 * q^n else 0 := by
+   simp only [paths, ones, after_one _ 0, no_success]
+ 
+ /-- Pair the first two positions. If neither succeeds we start again at
+@@ -84,11 +85,11 @@
+   -- For a pair of possible positions the two tests are at x and 2*x. Precisely
+   -- one is 2 modulo 3 for a unit. Both tests fail for a nonunit.
+   induction n generalizing x with
+-  | zero => simp [paths, chance, avg, exactly, ones]
++  | zero => simp [paths, chance, trial, exactly, ones]
+   | succ n ih =>
+     rw [show n.succ+n.succ = n+n+1+1 by omega, single_step, single_step, ih,
+       chance_step, chance_step, chance_zero, chance_zero, pow_succ]
+-    unfold live q
++    unfold live q ordP
+     rcases (show x%3 = 0 ∨ x%3 = 1 ∨ x%3 = 2 by omega) with hx|hx|hx <;>
+       split_ifs <;> first | omega | ring
+ 
+@@ -118,79 +119,4 @@
+     field_simp
+   exact heq ▸ hs
+ 
+-/-- All n bits cannot be one if the first is zero. This single support
+-observation applies before either the arithmetic or probabilistic sum. -/
+-private theorem overfull (n : ℕ) (w : Word) (hw : w.length = n) :
+-    exactly (n+1) (ones w) = 0 := by
+-  have h := High.ones_le_length w
+-  exact ite_eq_right (by omega : ones w ≠ n+1)
+-
+-/-- Probability of the all-success block. -/
+-theorem chance_all (n : ℕ) : chance n n = (1/4:ℝ)^n := by
+-  induction n with
+-  | zero => simp [chance,avg,exactly,ones]
+-  | succ n ih =>
+-    have h : chance n (n+1) = 0 :=
+-      (avg_eqOn n (g:=fun _ => 0) (overfull n)).trans (avg_const _ _)
+-    rw [chance_step, h, ih, pow_succ']
+-    ring
+-
+-/-- Adding one to the current label turns a run of odd inverse steps
+-into multiplication by 2/3. Cancel the factor of two at every precision. -/
+-private theorem lift_hit (x : ℤ) (n : ℕ) :
+-    (3:ℤ)^(n+1) ∣ x+1 ↔ 3 ∣ 2*x-1 ∧ (3:ℤ)^n ∣ (2*x-1)/3+1 := by
+-  rw [pow_succ']
+-  constructor
+-  · intro h
+-    have hu : 3 ∣ x+1 := dvd_trans (dvd_mul_right _ _) h
+-    refine ⟨by omega, Int.dvd_of_mul_dvd_mul_left (by decide : (3:ℤ) ≠ 0) ?_⟩
+-    rw [show 3*((2*x-1)/3+1) = 2*(x+1) by omega]
+-    exact dvd_mul_of_dvd_right h _
+-  · rintro ⟨hu,hh⟩
+-    have hh' := mul_dvd_mul_left (3:ℤ) hh
+-    rw [show 3*((2*x-1)/3+1) = 2*(x+1) by omega] at hh'
+-    rw [← pow_succ'] at hh' ⊢
+-    exact (IsCoprime.pow_left (show IsCoprime (3:ℤ) 2 from ⟨1,-1,by norm_num⟩)
+-      (m:=n+1)).dvd_of_dvd_mul_left hh'
+-
+-/-- The all-ones word selects exactly the class −1 modulo 3^n.
+-No condition is imposed on the unit status of the new endpoint. -/
+-theorem run_ones (n : ℕ) (x : ℤ) :
+-    paths n x (fun w _ => exactly n (ones w)) =
+-      if (3:ℤ)^n ∣ x+1 then q^n else 0 := by
+-  induction n generalizing x with
+-  | zero => simp [paths, exactly, ones]
+-  | succ n ih =>
+-    have h : paths n (2*x) (fun w _ => exactly (n+1) (ones w)) = 0 :=
+-      (paths_congr n _ (G:=fun _ _ => 0) (fun w hw _ => overfull n w hw)).trans
+-        (paths_zero _ _)
+-    simp only [paths, ones, after_one, h, ih, lift_hit, pow_succ' q]
+-    split_ifs <;> first | tauto | simp_all
+-
+-/-- Residue density less one, relative to uniform mass on *all* residues.
+-The two inputs n and z will be the precision and a rotated label. -/
+-def bias (n : ℕ) (z : ℤ) : ℝ := (if (3:ℤ)^n ∣ z+1 then (3:ℝ)^n else 0) - 1
+-
+-/-- Translate the all-ones event to a discrepancy for one residue class. -/
+-theorem run_small {d : ℕ} {B c : ℝ} (hB : 0 < B) (hc : 0 < c)
+-    (hb : BlockBound d B c) (r : ℕ) :
+-    Small d c (fun y => bias d ((2^d)^r*y)) := by
+-  have h := rotated_excess hB hc hb (g:=exactly d)
+-    (by intro i; unfold exactly; split <;> norm_num) r
+-  -- Divide by the trial probability 4^(−d). The single legal word pays q^d,
+-  -- so its relative weight is exactly 3^d.
+-  have hs := h.scale (4^d) (by positivity)
+-  have heq (y : ℤ) : (4:ℝ)^d * excess d (exactly d) (2^(r*d)*y) =
+-      bias d ((2^d)^r*y) := by
+-    unfold excess bias
+-    rw [run_ones, show avg d (fun w => exactly d (ones w)) = _ from chance_all d,
+-      Nat.mul_comm r d, pow_mul, mul_sub, ← mul_pow]
+-    unfold q
+-    split
+-    · rw [← mul_pow]
+-      norm_num
+-    · norm_num
+-  simp_rw [heq] at hs
+-  exact hs
+-
+ end Collatz.Profile
+--- Profile/Tree.lean
++++ Profile/Tree.lean
+@@ -1,5 +1,4 @@
+ import Profile.Block
+-import CPrimeStatement
+ 
+ /-!
+ # Integral inverse paths and the two sampling rules
+@@ -12,7 +11,7 @@
+ There are two ways to sum. The Bernoulli average in `full` samples even
+ illegal words, filters by one final congruence and compensates each one
+ by a factor of three. The recursion below visits only integral children
+-and charges the same factor 3/4 at every step. Their equality lets us
++and charges q for a zero and q² for a one. Their equality lets us
+ use the signed estimate and then inspect the actual integer at a cut.
+ -/
+ set_option autoImplicit false
+@@ -20,8 +19,8 @@
+ namespace Collatz.Profile
+ open MathFind.Bridge ApplegateLagarias
+ 
+-/-- Weight per tick after the factor of three cancels the Bernoulli bias. -/
+-def q : ℝ := 3/4
++/-- Weight per ordinary tick. -/
++def q : ℝ := ordQ
+ 
+ /-- Sum over integral paths, retaining both the chronological inverse word
+ and its endpoint. The starting label is allowed to be negative or zero. -/
+@@ -29,7 +28,7 @@
+   | 0, x, F => F [] x
+   | n+1, x, F =>
+     q * paths n (2*x) (fun w y => F (false::w) y) +
+-    if 3 ∣ 2*x-1 then q * paths n ((2*x-1)/3) (fun w y => F (true::w) y) else 0
++    if 3 ∣ 2*x-1 then q^2 * paths n ((2*x-1)/3) (fun w y => F (true::w) y) else 0
+ 
+ /-- A terminal unit is counted with weight one, any multiple of three
+ with weight zero. This also implements the convention at depth zero. -/
+@@ -90,22 +89,22 @@
+   | succ k ih => rw [Nat.succ_add, paths, ih, ih, paths]; rfl
+ 
+ /-- At each success, the divisibility test drops by one trit and the
+-weight gains a factor of three. It is the equality 3·(1/4) = 3/4 that
+-makes this conversion specific to the unweighted inverse tree. -/
++weight gains a factor of three. Here 3·ordP = ordQ², corresponding
++to two ordinary steps. -/
+ theorem full_paths (n : ℕ) (x : ℤ) (Z : Word → ℝ) :
+     full n x Z = paths n x (fun w _ => Z w) := by
+   -- Condition on the first bit of the trial word. The density for an integral
+   -- odd inverse contributes a factor three, compensating for the smaller
+   -- probability of that bit.
+   induction n generalizing x Z with
+-  | zero => simp [full,avg,raw,ones,paths]
++  | zero => simp [full,trial,raw,ones,paths]
+   | succ n ih =>
+     have h₀ (w : Word) : raw x (false::w) = raw (2*x) w := by
+       simp only [raw,ones,hit_false]
+     rw [paths, ← ih (2*x) (fun w => Z (false::w)),
+       ← ih ((2*x-1)/3) (fun w => Z (true::w))]
+     unfold full
+-    rw [avg]
++    rw [trial]
+     simp_rw [h₀]
+     by_cases h : 3 ∣ 2*x-1
+     · have h₁ (w : Word) : Z (true::w) * raw x (true::w) =
+@@ -113,74 +112,12 @@
+         simp only [raw,ones,hit_true,h,true_and,pow_succ]
+         split <;> ring
+       simp_rw [h₁]
+-      rw [avg_mul, ite_eq_left h, q]
++      rw [trial_mul, ite_eq_left h, q, ordP]
+       ring
+     · have h₁ (w : Word) : Z (true::w) * raw x (true::w) = 0 := by
+         simp [raw,ones,hit_true,h]
+       simp_rw [h₁]
+-      rw [avg_const, ite_eq_right h, q]
++      rw [trial_const, ite_eq_right h, q]
+       ring
+ 
+-/-- A nonunit can never become a unit by legal inverse steps. -/
+-theorem dead (n : ℕ) (x : ℤ) (hx : 3 ∣ x) (Z : Word → ℝ) : pruned n x Z = 0 := by
+-  induction n generalizing x Z with
+-  | zero => simp [pruned,paths,live,hx]
+-  | succ n ih =>
+-    have h : ¬3 ∣ 2*x-1 := by omega
+-    unfold pruned at *
+-    rw [paths, ite_eq_right h, ih (2*x) (by omega) (fun w => Z (false::w))]
+-    ring
+-
+-/-- On a unit, legality of a *pruned* odd step requires the stronger
+-test modulo nine. The residue five permits an integral, dead child. -/
+-theorem pruned_succ (n : ℕ) (x : ℤ) (Z : Word → ℝ) :
+-    pruned (n+1) x Z =
+-      q * pruned n (2*x) (fun w => Z (false::w)) +
+-      if x%9 = 2 ∨ x%9 = 8 then
+-        q * pruned n ((2*x-1)/3) (fun w => Z (true::w)) else 0 := by
+-  by_cases h : x%9 = 2 ∨ x%9 = 8
+-  · simp only [pruned,paths,show 3 ∣ 2*x-1 by omega,h,↓reduceIte]
+-  -- There is one more case than the congruence test modulo three sees. A legal
+-  -- division at residue five produces a multiple of three.
+-  by_cases hu : 3 ∣ 2*x-1
+-  · have hd := dead n ((2*x-1)/3) (by omega) (fun w => Z (true::w))
+-    unfold pruned at *
+-    rw [paths, ite_eq_left hu, ite_eq_right h, hd, mul_zero]
+-  · simp only [pruned,paths,hu,h,↓reduceIte]
+-
+-/-- At fixed depth the same integer cannot arise from two histories,
+-since its forward orbit determines all its bits. The upstream result
+-`leaves_eq` proves that comparison with the forward set cardinality. -/
+-theorem pruned_count (n : ℕ) (x : ℤ) (hx : ¬3 ∣ x) :
+-    pruned n x (fun _ => 1) = q^n * (countStar n x : ℝ) := by
+-  rw [← leaves_eq _ _ hx]
+-  induction n generalizing x with
+-  | zero => simp [pruned,paths,live,hx,leaves]
+-  | succ n ih =>
+-    rw [pruned_succ, ih (2*x) (by omega), leaves, pow_succ]
+-    split
+-    · rw [ih _ (by omega), Nat.cast_add]
+-      ring
+-    · simp only [add_zero]
+-      ring
+-
+-/-- Uniform two-sided bounds from singletaps C′. The lower bound will
+-authorize division by the level mass, even at depth zero or at a moving root. -/
+-theorem mass_bounds :
+-    ∃ a A : ℝ, 0 < a ∧ 0 < A ∧ ∀ n : ℕ, ∀ x : ℤ, ¬3 ∣ x →
+-      a ≤ pruned n x (fun _ => 1) ∧ pruned n x (fun _ => 1) ≤ A := by
+-  obtain ⟨a,A,ha,hA,h⟩ := countStar_bounds
+-  refine ⟨a,A,ha,hA,?_⟩
+-  intro n x hx
+-  obtain ⟨hl,hu⟩ := h n x hx
+-  -- The upstream bounds are for cardinalities. Their common exponential factor
+-  -- cancels exactly against the weight q^n of one path.
+-  have he (v : ℝ) : q^n * (v * (4/3:ℝ)^n) = v := by
+-    rw [mul_left_comm, ← mul_pow]
+-    norm_num [q]
+-  rw [pruned_count _ _ hx]
+-  have hq : 0 ≤ q^n := by unfold q; positivity
+-  exact ⟨(he a).symm.trans_le (mul_le_mul_of_nonneg_left hl hq),
+-    (mul_le_mul_of_nonneg_left hu hq).trans_eq (he A)⟩
+-
+ end Collatz.Profile
+--- RawActual.lean
++++ RawActual.lean
+@@ -36,11 +36,11 @@
+       z (representative d c) * ∑ v ∈ frequencies j, f w v := by
+     rw [selector_cell z hz hc hw,grouped_phase x w ((reached_iff hw).mpr hr)]
+   rw [sum_congr rfl he,← mul_sum,sum_comm,← book_width hc,abs_mul,
+-    abs_of_nonneg (show 0 ≤ unitMass (width d c) c.sum by unfold unitMass; positivity),abs_mul,
++    abs_of_nonneg (show 0 ≤ unitMass (width d c) c.sum by unfold unitMass; have := ordQ_pos; positivity),abs_mul,
+     mul_left_comm]
+   simp only [weighted,← mul_sum]
+   refine mul_le_mul_of_nonneg_left ?_ (abs_nonneg _)
+-  have hu : 0 ≤ unitMass (width d c) c.sum := by unfold unitMass; positivity
++  have hu : 0 ≤ unitMass (width d c) c.sum := by unfold unitMass; have := ordQ_pos; positivity
+   refine (mul_le_mul_of_nonneg_left (abs_sum_le_sum_abs _ _) hu).trans ?_
+   rw [mul_sum,mul_sum]
+   exact sum_le_sum (fun v _ => real_cell (book_fits hc) v (x : Ring3 (j+1)))
+@@ -48,7 +48,7 @@
+ theorem sample_estimate (d j h : ℕ) (x : ℤ) (z : Word → ℝ)
+     (hz : ∀ u v : Word, u.length = (h+1)*d → v.length = (h+1)*d →
+         visible d ((h+1)*d) u v → z u = z v) :
+-    |avg ((h+1)*d) (fun w => z w * flag d j h x w)| ≤
++    |trial ((h+1)*d) (fun w => z w * flag d j h x w)| ≤
+       ∑ p ∈ sample d j h, weighted d (fun c => |z (representative d c)|) p := by
+   rw [group_avg,sample,sum_product,sum_filter]
+   refine (abs_sum_le_sum_abs ..).trans ?_
+--- RawAverage.lean
++++ RawAverage.lean
+@@ -23,9 +23,9 @@
+     ((book_mem.mp ha).1.trans (book_mem.mp hc).1.symm)
+ 
+ theorem group_avg (d n : ℕ) (f : Word → ℝ) :
+-    avg (n*d) f =
++    trial (n*d) f =
+       ∑ c ∈ book d n, unitMass (n*d) c.sum * ∑ w ∈ group d c, f w := by
+-  rw [avg_words,group_cover,sum_biUnion (group_disjoint ..)]
++  rw [trial_words,group_cover,sum_biUnion (group_disjoint ..)]
+   apply sum_congr rfl
+   intro c _
+   rw [mul_sum]
+@@ -33,7 +33,7 @@
+ 
+ theorem visible_average (d n : ℕ) (f : Word → ℝ) (g : Counts → ℝ)
+     (hf : ∀ c ∈ book d n, ∀ w ∈ group d c, f w = g c) :
+-    avg (n*d) f = ∑ c ∈ book d n, pay d c * g c := by
++    trial (n*d) f = ∑ c ∈ book d n, pay d c * g c := by
+   rw [group_avg]
+   refine sum_congr rfl ?_
+   intro c hc
+@@ -67,18 +67,18 @@
+   exact sum_congr rfl fun c hc => by rw [(mem_filter.mp hc).2]
+ 
+ theorem row_transform (d : ℕ) (r : ℝ) :
+-    (∑ j ∈ range (d+1), rowMass d j * r^j) = ((3+r)/4)^d := by
+-  rw [show (3+r)/4 = r/4+3/4 by ring,add_pow]
++    (∑ j ∈ range (d+1), rowMass d j * r^j) = (ordQ+ordP*r)^d := by
++  rw [add_comm ordQ,add_pow]
+   refine sum_congr rfl ?_
+   intro j hj
+   have h := (mem_range.mp hj)
+   unfold rowMass
+-  rw [show (3/4:ℝ)^d = (3/4)^j*(3/4)^(d-j) by rw [← pow_add,Nat.add_sub_of_le (by omega)]]
+-  rw [show r/4 = (3/4)*(1/3)*r by ring,mul_pow,mul_pow]
++  rw [show ordQ^d = ordQ^j*ordQ^(d-j) by rw [← pow_add,Nat.add_sub_of_le (by omega)]]
++  rw [ordP,mul_pow,mul_pow]
+   ring
+ 
+ theorem pay_transform (d n : ℕ) (r : ℝ) :
+-    (∑ c ∈ book d n, pay d c * r^c.sum) = ((3+r)/4)^(n*d) :=
++    (∑ c ∈ book d n, pay d c * r^c.sum) = (ordQ+ordP*r)^(n*d) :=
+   (book_integral d n (fun k => r^k)).trans (row_transform _ r)
+ 
+ end MathFind.Raw
+--- RawCharge.lean
++++ RawCharge.lean
+@@ -30,35 +30,52 @@
+ 
+ variable {d n H t r : ℕ} {c : Counts}
+ 
++def labor (t r : ℕ) : ℝ := -((t:ℝ)+r)*log ordQ
++
+ theorem prob_log (hc : fits d c) : log (pay d c) =
+-    log ((group d c).card:ℝ) - width d c*log (4/3) - full c.sum := by
++    log ((group d c).card:ℝ) - labor (width d c) c.sum - full c.sum := by
+   have hp : 0 < ((group d c).card:ℝ) := Nat.cast_pos.mpr (card_pos.mpr (group_nonempty hc))
++  have := ordQ_pos
+   rw [pay_eq,unitMass,log_mul hp.ne' (by positivity),
+-    log_mul (by positivity) (by positivity),log_pow,log_pow,full]
+-  rw [show (3/4:ℝ) = (4/3:ℝ)⁻¹ by norm_num,show (1/3:ℝ)=(3:ℝ)⁻¹ by norm_num,
+-    log_inv,log_inv]
++    log_mul (by positivity) (by positivity),log_pow,log_pow,full,labor,
++    log_div ordQ_pos.ne' (by norm_num)]
+   ring
+ 
++theorem discount : 4*log 3 + 19*log ordQ ≤ 0 := by
++  have h := mul_le_mul_of_nonneg_left
++    (pow_le_pow_left₀ ordQ_pos.le ordQ_range.2.le 19) (by norm_num : (0:ℝ) ≤ 3^4)
++  have := ordQ_pos
++  have ht := log_nonpos (by positivity) (h.trans (by norm_num))
++  rw [log_mul (by positivity) (by positivity),log_pow,log_pow] at ht
++  norm_num at ht
++  exact ht
++
+ theorem edge_margin (h : 50*r ≤ 13*t) :
+-    (1-power/2)*(t*log (4/3) + full r) - t*log (4/3) ≤ -slope*t := by
+-  have ht := mul_le_mul_of_nonneg_left ratio_three (Nat.cast_nonneg r)
+-  have he := mul_le_mul_of_nonneg_right
+-    (show (50:ℝ)*r ≤ 13*t by exact_mod_cast h) (log_pos (by norm_num : (1:ℝ)<4/3)).le
+-  unfold power slope full
+-  linarith only [ht,he,mul_nonneg (Nat.cast_nonneg t) (log_pos (by norm_num : (1:ℝ)<4/3)).le]
++    (1-power/2)*(labor t r + full r) - labor t r ≤ -slope*t := by
++  have ht := mul_le_mul_of_nonneg_left discount (Nat.cast_nonneg r)
++  have he := mul_le_mul_of_nonpos_right
++    (show (50:ℝ)*r ≤ 13*t by exact_mod_cast h) (log_nonpos ordQ_pos.le ordQ_le)
++  have hq := mul_le_mul_of_nonneg_left
++    ((log_le_sub_one_of_pos ordQ_pos).trans (show ordQ-1 ≤ 792/1000-1 by linarith [ordQ_range.2])) (Nat.cast_nonneg t)
++  have hh := mul_le_mul_of_nonneg_left
++    (log_le_sub_one_of_pos (by norm_num : (0:ℝ)<4/3)) (Nat.cast_nonneg t)
++  unfold power slope full labor
++  linarith only [ht,he,hq,hh,Nat.cast_nonneg (α:=ℝ) t]
+ 
+ theorem far_margin (h : r ≤ t) :
+-    (1-power/2)*(t*log (4/3) + full r) - t*log (4/3) ≤ t-slope*t := by
++    (1-power/2)*(labor t r + full r) - labor t r ≤ t-slope*t := by
+   have ht := mul_le_mul_of_nonneg_left ratio_three (Nat.cast_nonneg r)
+   have hr := mul_le_mul_of_nonneg_right
+     (Nat.cast_le.mpr h) (log_pos (by norm_num : (1:ℝ)<4/3)).le
+   have he := mul_le_mul_of_nonneg_left
+     (log_le_sub_one_of_pos (by norm_num : (0:ℝ)<4/3)) (Nat.cast_nonneg t)
++  have hq : 0 ≤ labor t r := mul_nonneg_of_nonpos_of_nonpos
++    (neg_nonpos.mpr (by positivity)) (log_nonpos ordQ_pos.le ordQ_le)
+   unfold power slope full
+-  linarith only [ht,hr,he,Nat.cast_nonneg (α:=ℝ) t]
++  linarith only [ht,hr,he,hq,Nat.cast_nonneg (α:=ℝ) t]
+ 
+ theorem area_margin (H : ℕ) (h : r ≤ t) :
+-    (1-power/2)*(t*log (4/3) + full r) - t*log (4/3) - penalty H t r ≤
++    (1-power/2)*(labor t r + full r) - labor t r - penalty H t r ≤
+       H-slope*t := by
+   unfold penalty pays
+   split
+@@ -80,7 +97,7 @@
+   have h₂ := log_nonpos (pay_pos hc).le (pay_le hc)
+   have hz := area_margin H hc.bound
+   have h₃ : 0 ≤ 1-power/2 := by linarith only [power_lt]
+-  have ho : log ((group d c).card:ℝ) ≤ width d c*log (4/3)+full c.sum := by
++  have ho : log ((group d c).card:ℝ) ≤ labor (width d c) c.sum+full c.sum := by
+     linarith only [h₁,h₂]
+   unfold rawPrice surcharge
+   rcases le_total (full c.sum - power/2 * log ((group d c).card:ℝ) + d * log 2) 0 with h | h
+--- RawChernoff.lean
++++ RawChernoff.lean
+@@ -12,10 +12,10 @@
+ 
+ def off (t r : ℕ) : Prop := t > 8*r ∨ t < 2*r
+ 
+-theorem off_lower (h : 8*r ≤ t) : 1 ≤ (1/2:ℝ)^r * (11/10)^t := by
+-  have he : (2:ℝ)^r ≤ (11/10)^t := by
++theorem off_lower (h : 8*r ≤ t) : 1 ≤ (1/2:ℝ)^r * (1091/1000)^t := by
++  have he : (2:ℝ)^r ≤ (1091/1000)^t := by
+     calc
+-      _ ≤ ((11/10:ℝ)^8)^r := pow_le_pow_left₀ (by norm_num) (by norm_num) r
++      _ ≤ ((1091/1000:ℝ)^8)^r := pow_le_pow_left₀ (by norm_num) (by norm_num) r
+       _ ≤ _ := by rw [← pow_mul]; exact pow_le_pow_right₀ (by norm_num) h
+   rw [div_pow,one_pow,one_div,inv_mul_eq_div]
+   exact (one_le_div (by positivity)).mpr he
+@@ -29,14 +29,14 @@
+   exact (one_le_div (by positivity)).mpr he
+ 
+ theorem tilted (d n : ℕ) (x y : ℝ) :
+-    (∑ c ∈ book d n, pay d c * (x^c.sum * y^(n*d))) = ((3+x)/4*y)^(n*d) := by
++    (∑ c ∈ book d n, pay d c * (x^c.sum * y^(n*d))) = ((ordQ+ordP*x)*y)^(n*d) := by
+   simp only [← mul_assoc,← sum_mul,pay_transform,mul_pow]
+ 
+ def atypical (d n : ℕ) := (book d n).filter (fun c => off (n*d) c.sum)
+ 
+ theorem atypical_pay (d n : ℕ) :
+-    ∑ c ∈ atypical d n, pay d c ≤ 2*(31/32:ℝ)^(n*d) := by
+-  let g := fun c : Counts => pay d c * ((1/2:ℝ)^c.sum * (11/10)^(n*d))
++    ∑ c ∈ atypical d n, pay d c ≤ 2*(49/50:ℝ)^(n*d) := by
++  let g := fun c : Counts => pay d c * ((1/2:ℝ)^c.sum * (1091/1000)^(n*d))
+   let h := fun c : Counts => pay d c * ((2:ℝ)^c.sum * (3/4)^(n*d))
+   have hg (c) : 0 ≤ g c := mul_nonneg (pay_nonneg ..) (by positivity)
+   have hh (c) : 0 ≤ h c := mul_nonneg (pay_nonneg ..) (by positivity)
+@@ -51,15 +51,17 @@
+     (fun c _ _ => add_nonneg (hg c) (hh c))).trans ?_)
+   unfold g h
+   rw [sum_add_distrib,tilted,tilted,two_mul]
+-  exact add_le_add (pow_le_pow_left₀ (by positivity) (by norm_num) _)
+-    (pow_le_pow_left₀ (by positivity) (by norm_num) _)
++  have := ordQ_pos
++  have := ordP_pos
++  exact add_le_add (pow_le_pow_left₀ (by positivity) (by linarith [ord_add,ordQ_range.2]) _)
++    (pow_le_pow_left₀ (by positivity) (by linarith [ord_add,ordP_le]) _)
+ 
+-theorem spread_small (ht : 8*d ≤ t) : (2:ℝ)^d * (3/4)^t ≤ (31/32)^t := by
++theorem spread_small (ht : 8*d ≤ t) : (2:ℝ)^d * stretch^t ≤ (49/50)^t := by
+   have h : (2:ℝ)^d ≤ (7/6)^t := by
+     calc
+       _ ≤ ((7/6:ℝ)^8)^d := pow_le_pow_left₀ (by norm_num) (by norm_num) d
+       _ ≤ _ := by rw [← pow_mul]; exact pow_le_pow_right₀ (by norm_num) ht
+-  refine (mul_le_mul_of_nonneg_right h (by positivity : 0 ≤ (3/4:ℝ)^t)).trans ?_
++  refine (mul_le_mul h (pow_le_pow_left₀ stretch_pos.le stretch_le t) (pow_nonneg stretch_pos.le _) (by positivity)).trans ?_
+   rw [← mul_pow]
+   exact pow_le_pow_left₀ (by norm_num) (by norm_num) _
+ 
+@@ -67,21 +69,21 @@
+     ∑ c ∈ book d n, runPay d (n*d) c ≤ 2 := by
+   rw [runPay_total]
+   linarith only [(spread_small ht).trans
+-    (pow_le_one₀ (by norm_num : (0:ℝ) ≤ 31/32) (by norm_num))]
++    (pow_le_one₀ (by norm_num : (0:ℝ) ≤ 49/50) (by norm_num))]
+ 
+ theorem atypical_total (ht : 8*d ≤ n*d) :
+-    ∑ c ∈ atypical d n, runPay d (n*d) c ≤ 3*(31/32:ℝ)^(n*d) := by
++    ∑ c ∈ atypical d n, runPay d (n*d) c ≤ 3*(49/50:ℝ)^(n*d) := by
+   simp only [runPay_eq,sum_add_distrib]
+-  have he : ∑ c ∈ atypical d n, zeroPay d (n*d) c ≤ (31/32:ℝ)^(n*d) :=
++  have he : ∑ c ∈ atypical d n, zeroPay d (n*d) c ≤ (49/50:ℝ)^(n*d) :=
+     (sum_le_sum_of_subset_of_nonneg (filter_subset ..) (fun _ _ _ => zeroPay_nonneg ..)).trans
+       ((zeroPay_total ..).trans_le (spread_small ht))
+   linarith only [he,atypical_pay d n]
+ 
+ theorem decay (t : ℕ) :
+-    (31/32:ℝ)^t * exp ((t:ℝ)/128) ≤ exp (-(t:ℝ)/64) := by
++    (49/50:ℝ)^t * exp ((t:ℝ)/128) ≤ exp (-(t:ℝ)/100) := by
+   rw [← log_le_iff_le_exp (by positivity),log_mul (by positivity) (by positivity),log_pow,log_exp]
+   linarith only [mul_le_mul_of_nonneg_left
+-    (log_le_sub_one_of_pos (by norm_num : (0:ℝ)<31/32)) (Nat.cast_nonneg t),
++    (log_le_sub_one_of_pos (by norm_num : (0:ℝ)<49/50)) (Nat.cast_nonneg t),
+     Nat.cast_nonneg (α:=ℝ) t]
+ 
+ end MathFind.Raw
+--- RawClock.lean
++++ RawClock.lean
+@@ -17,20 +17,12 @@
+ theorem age_le (t : ℕ) : age t ≤ 1+t :=
+   add_le_add le_rfl (by linarith only [log_le_sub_one_of_pos (by positivity : 0 < 1+(t:ℝ))])
+ 
+-theorem atom_square (ht : 4 ∣ t) (hr : r ≤ t) :
+-    (t:ℝ)*rowMass t r ^ 2 ≤ 4 := by
+-  obtain ⟨a,rfl⟩ := ht
+-  have h := pow_le_pow_left₀ (row_nonneg ..) (peak_max hr) 2
+-  push_cast
+-  linarith only [peak_square a,mul_le_mul_of_nonneg_left h (Nat.cast_nonneg a),
+-    sq_nonneg (peak a)]
+-
+-theorem atom_small (ht : 4 ∣ t) (hr : r ≤ t) (hp : 2^(64*p) ≤ t) :
++theorem atom_small (hr : t ≤ 8*r) (hp : 2^(64*p) ≤ t) :
+     rowMass t r * (2:ℝ)^(32*p) ≤ 2 := by
+   apply le_of_pow_le_pow_left₀ (n:=2) (by norm_num) (by norm_num)
+   rw [mul_pow,← pow_mul,show 32*p*2 = 64*p by omega,mul_comm]
+   exact (mul_le_mul_of_nonneg_right (by exact_mod_cast hp : (2:ℝ)^(64*p) ≤ t)
+-    (sq_nonneg _)).trans ((atom_square ht hr).trans (by norm_num))
++    (sq_nonneg _)).trans ((ordinary_peak hr).trans (by norm_num))
+ 
+ theorem age_log (t : ℕ) : age t ≤ 1+((Nat.log 2 t:ℝ)+1)*log 2 := by
+   have hh : 1+(t:ℝ) ≤ 2^(Nat.log 2 t+1) := by
+--- RawCounts.lean
++++ RawCounts.lean
+@@ -79,11 +79,12 @@
+     rw [Nat.succ_add,book_sum,book_sum (fun c => ∑ b ∈ book d m, f (c++b))]
+     exact sum_congr rfl (fun i _ => ih (fun a => f (i::a)))
+ 
+-theorem row_nonneg (d j : ℕ) : 0 ≤ rowMass d j := by unfold rowMass; positivity
++theorem row_nonneg (d j : ℕ) : 0 ≤ rowMass d j := by unfold rowMass; have := ordQ_pos; positivity
+ 
+ theorem row_pos (h : j ≤ d) : 0 < rowMass d j := by
+   have := Nat.choose_pos h
+   unfold rowMass
++  have := ordQ_pos
+   positivity
+ 
+ theorem pay_nonneg (d : ℕ) (c : Counts) : 0 ≤ pay d c := by
+@@ -100,8 +101,8 @@
+ 
+ theorem row_total (d : ℕ) : (∑ j ∈ range (d+1), rowMass d j) = 1 := by
+   simp_rw [← row_mass]
+-  rw [← avg_sum d (range (d+1)) (fun j w => mark (ones w=j))]
+-  refine (avg_eqOn d (g:=fun _ => 1) ?_).trans (avg_const d 1)
++  rw [← trial_sum d (range (d+1)) (fun j w => mark (ones w=j))]
++  refine (trial_eqOn d (g:=fun _ => 1) ?_).trans (trial_const d 1)
+   intro w hw
+   have hh : ones w ∈ range (d+1) := mem_range.mpr
+       (Nat.lt_succ_of_le ((ones_bound _).trans_eq hw))
+--- RawEnds.lean
++++ RawEnds.lean
+@@ -17,7 +17,7 @@
+   linarith only [show (0:ℝ) ≤ (1/2)^n by positivity]
+ 
+ theorem decade (hd : 1024 ≤ d) (hn : 1 ≤ n) :
+-    (31/32:ℝ)^(n*d) * exp (((n*d:ℕ):ℝ)/128) ≤ (1/256)*(1/2)^n := by
++    (49/50:ℝ)^(n*d) * exp (((n*d:ℕ):ℝ)/128) ≤ (1/256)*(1/2)^n := by
+   have ht : (1024:ℝ)*n ≤ ((n*d:ℕ):ℝ) := by
+     exact_mod_cast (show 1024*n ≤ n*d by rw [Nat.mul_comm 1024]; exact Nat.mul_le_mul_left _ hd)
+   have hn' : (1:ℝ) ≤ n := by exact_mod_cast hn
+@@ -61,7 +61,7 @@
+       rw [neg_div,neg_neg,mul_assoc,mul_assoc]
+       refine mul_le_mul_of_nonneg_left ?_ (by positivity)
+       exact (mul_le_mul_of_nonneg_right
+-        (pow_le_pow_left₀ (by norm_num : (0:ℝ) ≤ 3/4) (by norm_num : (3/4:ℝ) ≤ 31/32) _)
++        (pow_le_pow_left₀ stretch_pos.le (show stretch ≤ 49/50 by linarith [stretch_le]) _)
+         (exp_pos _).le).trans (decade hd (by omega))
+   · intro S
+     unfold p
+--- RawFactor.lean
++++ RawFactor.lean
+@@ -78,7 +78,7 @@
+     unitMass (width d c) c.sum *
+       |∑ w ∈ group d c, (phase (v*(output w - x))).re| ≤ pay d c * factor d c v := by
+   rw [← Complex.re_sum]
+-  have hn : 0 ≤ unitMass (width d c) c.sum := by unfold unitMass; positivity
++  have hn : 0 ≤ unitMass (width d c) c.sum := by unfold unitMass; have := ordQ_pos; positivity
+   refine (mul_le_mul_of_nonneg_left (Complex.abs_re_le_norm _) hn).trans ?_
+   rw [group_osc h,pay_eq]
+   exact le_of_eq (by ring)
+--- RawInteger.lean
++++ RawInteger.lean
+@@ -73,14 +73,14 @@
+ 
+ theorem letters_card (d j : ℕ) : (letters d j).card = d.choose j := by
+   have he : (letters d j).card * unitMass d j = rowMass d j := by
+-    rw [← row_mass,avg_words,← nsmul_eq_mul,← sum_const,letters,sum_filter]
++    rw [← row_mass,trial_words,← nsmul_eq_mul,← sum_const,letters,sum_filter]
+     apply sum_congr rfl
+     intro w _
+     by_cases h : ones w=j <;> simp [mark,h]
+   unfold rowMass at he
+   rw [mul_assoc] at he
+   change (letters d j).card * unitMass d j = (d.choose j:ℝ)*unitMass d j at he
+-  have hp : 0 < unitMass d j := by unfold unitMass; positivity
++  have hp : 0 < unitMass d j := by unfold unitMass; have := ordQ_pos; positivity
+   exact_mod_cast mul_right_cancel₀ hp.ne' he
+ 
+ theorem letters_ne {d j : ℕ} (hj : j ≤ d) : (letters d j).Nonempty :=
+--- RawPeak.lean
++++ RawPeak.lean
+@@ -1,24 +1,25 @@
+ import RawShort
+ import Ternary.Growth
+ 
+-/-! Uniform upper bound on the largest atom of the 1/4 law. It
+-suffices to choose d divisible by four. No factorial asymptotics. -/
++/-! First get an atom bound at 1/4. Thin those trials to obtain
++the estimate at ordP used in the regular rows. -/
+ set_option autoImplicit false
+ noncomputable section
+ namespace MathFind.Raw
+ open MathFind.Signed Ternary.Shortcut.Growth Real
+ 
+-def peak (a : ℕ) := rowMass (4*a) a
++def quarterMass (t r : ℕ) : ℝ := (Nat.choose t r : ℝ) * (3/4)^t * (1/3)^r
++def peak (a : ℕ) := quarterMass (4*a) a
+ def numer (x : ℝ) := 9*(4*x+1)*(4*x+2)*(4*x+3)
+ def denom (x : ℝ) := 64*(3*x+1)*(3*x+2)*(x+1)
+ 
+ theorem atom_term {a j : ℕ} (h : j ≤ 4*a) :
+-    rowMass (4*a) j = (term a j : ℝ) / 4^(4*a) := by
+-  simp only [rowMass,term,Nat.cast_mul,Nat.cast_pow,Nat.cast_ofNat,div_pow,one_pow]
++    quarterMass (4*a) j = (term a j : ℝ) / 4^(4*a) := by
++  simp only [quarterMass,term,Nat.cast_mul,Nat.cast_pow,Nat.cast_ofNat,div_pow,one_pow]
+   rw [show (3:ℝ)^(4*a)=3^(4*a-j)*3^j by rw [← pow_add,Nat.sub_add_cancel h]]
+   field_simp
+ 
+-theorem peak_max {a j : ℕ} (h : j ≤ 4*a) : rowMass (4*a) j ≤ peak a := by
++theorem peak_max {a j : ℕ} (h : j ≤ 4*a) : quarterMass (4*a) j ≤ peak a := by
+   rw [peak,atom_term h,atom_term (show a ≤ 4*a by omega)]
+   exact div_le_div_of_nonneg_right (Nat.cast_le.mpr (modal h)) (by positivity)
+ 
+@@ -45,7 +46,7 @@
+       ((4*a).choose a:ℝ) * ((4*(a:ℝ)+1)*(4*a+2)*(4*a+3)*4) := by
+     apply mul_left_cancel₀ (by positivity : ((a:ℝ)+1) ≠ 0)
+     linear_combination ht
+-  unfold peak rowMass denom numer
++  unfold peak quarterMass denom numer
+   rw [show (3/4:ℝ)^(4*(a+1)) = (3/4)^(4*a)*(3/4)^4 by rw [← pow_add]; congr 1,
+      pow_succ (1/3:ℝ)]
+   linear_combination (64/9 * (3/4)^(4*a) * (3/4)^4 * (1/3)^a) * he
+@@ -56,10 +57,12 @@
+   ring_nf
+   positivity
+ 
+-theorem peak_square (a : ℕ) : ((a:ℝ)+1)*peak a^2 ≤ 1 := by
+-  induction a with
+-  | zero => norm_num [peak,rowMass]
+-  | succ a ih =>
++
++open MathFind.Bridge
++theorem tighter (a : ℕ) (ha : 1 ≤ a) : ((a:ℝ)+1)*peak a^2 ≤ 1/2 := by
++  induction a, ha using Nat.le_induction with
++  | base => norm_num [peak,quarterMass,Nat.choose]
++  | succ a ha ih =>
+     have hd : 0 < denom a := by unfold denom; positivity
+     rw [Nat.cast_succ,add_assoc,show (1:ℝ)+1=2 by norm_num]
+     apply le_of_mul_le_mul_left _ (pow_pos hd 2)
+@@ -68,4 +71,98 @@
+     rw [mul_comm ((a:ℝ)+1),mul_assoc]
+     exact mul_le_mul_of_nonneg_left ih (sq_nonneg _)
+ 
++theorem quarter_step (n r : ℕ) (hr : r ≤ n+1) :
++    ((n:ℝ)+1-r)*quarterMass (n+1) r = 3/4*((n:ℝ)+1)*quarterMass n r := by
++  have h : ((n.choose r):ℝ)*(n+1) = (((n+1).choose r):ℝ)*(n+1-r) := by
++    have z := congrArg (fun j : ℕ => (j : ℝ)) (Nat.choose_mul_succ_eq n r)
++    push_cast [hr] at z
++    exact z
++  unfold quarterMass
++  rw [pow_succ]
++  linear_combination -(3/4*(3/4)^n*(1/3)^r)*h
++
++theorem quarter_bound (n r : ℕ) : quarterMass n r ≤ peak r := by
++  have pos (i : ℕ) : 0 ≤ quarterMass i r := by unfold quarterMass; positivity
++  rcases le_total n (4*r) with h|h
++  · refine Nat.decreasingInduction (motive:=fun i _ => quarterMass i r ≤ peak r)
++      ?_ le_rfl h
++    intro i hi ih
++    by_cases hr : r ≤ i
++    · have e := quarter_step i r (by omega)
++      have ht : (i:ℝ)+1 ≤ 4*r := by exact_mod_cast hi
++      apply le_trans _ ih
++      apply le_of_mul_le_mul_left _ (show 0 < (i:ℝ)+1-r by
++        linarith [show (r:ℝ) ≤ i by exact_mod_cast hr])
++      rw [e]
++      exact mul_le_mul_of_nonneg_right (by linarith only [ht]) (pos _)
++    · simpa [quarterMass,Nat.choose_eq_zero_of_lt (lt_of_not_ge hr)] using
++        (show 0 ≤ peak r from pos (4*r))
++  · induction n, h using Nat.le_induction with
++    | base => exact le_rfl
++    | succ n hn ih =>
++      have ht : 4*(r:ℝ) ≤ n := by exact_mod_cast hn
++      refine le_trans ?_ ih
++      apply le_of_mul_le_mul_left _ (show 0 < (n:ℝ)+1-r by
++        linarith [Nat.cast_nonneg (α:=ℝ) r])
++      rw [quarter_step n r (by omega)]
++      exact mul_le_mul_of_nonneg_right (by linarith only [ht]) (pos _)
++
++theorem old_count (t r : ℕ) :
++    avg t (fun w => mark (ones w = r)) = quarterMass t r := by
++  induction t generalizing r with
++  | zero => cases r <;> simp [avg,mark,ones,quarterMass]
++  | succ t ih =>
++    rw [avg]
++    cases r with
++    | zero =>
++      simp only [ones,Nat.succ_ne_zero,show mark False = 0 by simp [mark],avg_const,ih]
++      simp [quarterMass,pow_succ]
++      ring
++    | succ r =>
++      simp only [ones,Nat.succ_inj,ih]
++      simp only [quarterMass,Nat.choose_succ_succ,Nat.cast_add,pow_succ]
++      ring
++
++theorem old_linear (k : ℕ) (a b : ℝ) (f g : Word → ℝ) :
++    avg k (fun w => a*f w + b*g w) = a*avg k f + b*avg k g := by
++  induction k generalizing f g with
++  | zero => rfl
++  | succ k ih => rw [avg,ih,ih,avg,avg]; ring
++
++theorem thin (n : ℕ) (f : ℕ → ℝ) (M : ℝ)
++    (h : ∀ k, avg k (fun w => f (ones w)) ≤ M) :
++    trial n (fun w => f (ones w)) ≤ M := by
++  induction n generalizing f with
++  | zero => exact h 0
++  | succ n ih =>
++    let g := fun i => ordQ*f i + ordP*f (i+1)
++    have hg (k : ℕ) : avg k (fun w => g (ones w)) ≤ M := by
++      unfold g
++      rw [old_linear]
++      have hh := h (k+1)
++      simp only [avg,ones] at hh
++      have hq : ordQ = 1 - ordP := by linarith [ord_add]
++      rw [hq]
++      linarith only [mul_le_mul_of_nonneg_left hh ordP_pos.le,
++        mul_le_mul_of_nonneg_left (h k) (show 0 ≤ 1-4*ordP by linarith [ordP_le])]
++    have hh := ih g hg
++    unfold g at hh
++    rw [trial_add,trial_mul,trial_mul] at hh
++    simpa only [trial,ones] using hh
++
++theorem ordinary_peak {t r : ℕ} (hr : t ≤ 8*r) : (t:ℝ)*rowMass t r ^ 2 ≤ 4 := by
++  by_cases h : r=0
++  · rw [show t=0 by omega]; norm_num
++  have e : rowMass t r ≤ peak r := by
++    rw [← row_mass]
++    apply thin t (fun i => mark (i=r))
++    intro k
++    rw [old_count]
++    exact quarter_bound k r
++  refine (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (row_nonneg ..) e 2)
++    (Nat.cast_nonneg t)).trans ?_
++  have ht : (t:ℝ) ≤ 8*r := by exact_mod_cast hr
++  linarith only [mul_le_mul_of_nonneg_right ht (sq_nonneg (peak r)),sq_nonneg (peak r),
++    tighter r (by omega)]
++
+ end MathFind.Raw
+--- RawPure.lean
++++ RawPure.lean
+@@ -20,13 +20,14 @@
+   mul_nonneg (row_nonneg ..) (pow_nonneg hx _)
+ 
+ theorem badHead_total (d : ℕ) (hx : 0 ≤ x) (hy : x ≤ 3) :
+-    ∑ j ∈ range (d+1), badHead d x j ≤ 2*(3/4:ℝ)^d := by
+-  have ht : rowTilt d x d ≤ (3/4:ℝ)^d := by
++    ∑ j ∈ range (d+1), badHead d x j ≤ 2*ordQ^d := by
++  have := ordQ_pos
++  have ht : rowTilt d x d ≤ ordQ^d := by
+     simp only [rowTilt,rowMass,Nat.choose_self,Nat.cast_one,one_mul,mul_assoc]
+     rw [← mul_pow]
+     exact mul_le_of_le_one_right (by positivity)
+-      (pow_le_one₀ (by positivity) (by linarith only [hy]))
+-  have hz : rowTilt d x 0 = (3/4:ℝ)^d := by simp [rowTilt,rowMass]
++      (pow_le_one₀ (by positivity) (by nlinarith [ordQ_le]))
++  have hz : rowTilt d x 0 = ordQ^d := by simp [rowTilt,rowMass]
+   have hh (j) (hj : j ∈ range (d+1)) : badHead d x j ≤
+       (if j=0 then rowTilt d x 0 else 0) + (if j=d then rowTilt d x d else 0) := by
+     have := mem_range.mp hj
+@@ -57,8 +58,10 @@
+     simp [h₁,h₂]; linarith only [hp]
+ 
+ theorem pure_tilt (d n : ℕ) (hx : 0 ≤ x) (hy : x ≤ 3) :
+-    (∑ c ∈ pureBook d n, pay d c*x^c.sum) * ((3+x)/4)^d ≤
+-      (n:ℝ) * (2*(3/4)^d) * ((3+x)/4)^(n*d) := by
++    (∑ c ∈ pureBook d n, pay d c*x^c.sum) * (ordQ+ordP*x)^d ≤
++      (n:ℝ) * (2*ordQ^d) * (ordQ+ordP*x)^(n*d) := by
++  have := ordQ_pos
++  have := ordP_pos
+   have he : (∑ c ∈ pureBook d n, pay d c*x^c.sum) =
+       ∑ c ∈ book d n, badTilt d x c := by simp [pureBook,sum_filter,badTilt]
+   rw [he]
+@@ -66,10 +69,10 @@
+   induction n with
+   | zero => simp [book,badTilt,mixed]
+   | succ n ih =>
+-    let y := (3+x)/4
++    let y := ordQ+ordP*x
+     have hn : 0 ≤ y^d := by unfold y; positivity
+     have ht : ∑ c ∈ book d (n+1), badTilt d x c ≤
+-        2*(3/4:ℝ)^d * y^(n*d) + y^d * ∑ c ∈ book d n, badTilt d x c := by
++        2*ordQ^d * y^(n*d) + y^d * ∑ c ∈ book d n, badTilt d x c := by
+       rw [book_sum]
+       refine (sum_le_sum (fun j _ => sum_le_sum (fun c _ => badTilt_step d hx j c))).trans ?_
+       simp only [sum_add_distrib,← mul_sum,← sum_mul,pay_transform]
+--- RawPureBound.lean
++++ RawPureBound.lean
+@@ -11,15 +11,16 @@
+ variable {d n t T : ℕ}
+ 
+ theorem pure_normal (d n : ℕ) :
+-    (∑ c ∈ pureBook d n, pay d c) ≤ (n:ℝ) * (2*(3/4)^d) := by
+-  simpa [show (3+1:ℝ)/4=1 by norm_num] using pure_tilt d n
++    (∑ c ∈ pureBook d n, pay d c) ≤ (n:ℝ) * (2*ordQ^d) := by
++  simpa [ord_add] using pure_tilt d n
+     (by norm_num : (0:ℝ) ≤ 1) (by norm_num)
+ 
+ theorem pure_ternary (ht : d ≤ n*d) :
+-    ∑ c ∈ pureBook d n, zeroPay d (n*d) c ≤ (n:ℝ) * (2*(3/4)^d) := by
++    ∑ c ∈ pureBook d n, zeroPay d (n*d) c ≤ (n:ℝ) * (2*ordQ^d) := by
+   have hh := pure_tilt d n (by norm_num : (0:ℝ) ≤ 3) (by norm_num)
+-  rw [show (3+3:ℝ)/4=3/2 by norm_num] at hh
+-  apply le_of_mul_le_mul_right _ (by positivity : (0:ℝ) < (3/2)^d)
++  have := ordQ_pos
++  have := ordP_pos
++  apply le_of_mul_le_mul_right _ (by positivity : (0:ℝ) < (ordQ+ordP*3)^d)
+   rw [show (∑ c ∈ pureBook d n, zeroPay d (n*d) c) =
+      (∑ c ∈ pureBook d n, pay d c*3^c.sum)*(2^d/2^(n*d)) by
+        rw [sum_mul]
+@@ -28,17 +29,16 @@
+   refine (mul_le_mul_of_nonneg_right hh (by positivity : 0 ≤ (2:ℝ)^d/2^(n*d))).trans ?_
+   rw [mul_assoc]
+   refine mul_le_mul_of_nonneg_left ?_ (by positivity)
+-  have he : (3/2:ℝ)^(n*d)*(2^d/2^(n*d)) = (3/4)^(n*d)*2^d := by
+-    rw [div_pow,div_pow,show (4:ℝ)^(n*d) = 2^(n*d)*2^(n*d) by rw [← mul_pow]; norm_num]
+-    ring
++  have he : (ordQ+ordP*3)^(n*d)*(2^d/2^(n*d)) = stretch^(n*d)*2^d := by
++    rw [stretch,div_pow]; ring
+   rw [he]
+   refine (mul_le_mul_of_nonneg_right
+-      (pow_le_pow_of_le_one (by norm_num : (0:ℝ) ≤ 3/4) (by norm_num) ht)
++      (pow_le_pow_of_le_one stretch_pos.le (by linarith [stretch_le]) ht)
+       (by positivity : 0 ≤ (2:ℝ)^d)).trans_eq ?_
+-  rw [← mul_pow]; norm_num
++  rw [← mul_pow,stretch,div_mul_cancel₀ _ (by norm_num)]
+ 
+ theorem pure_runs (ht : d ≤ n*d) :
+-    ∑ c ∈ pureBook d n, runPay d (n*d) c ≤ 4*n*(3/4:ℝ)^d := by
++    ∑ c ∈ pureBook d n, runPay d (n*d) c ≤ 4*n*ordQ^d := by
+   simp only [runPay_eq,sum_add_distrib]
+   linarith only [pure_normal d n,pure_ternary ht]
+ 
+@@ -48,7 +48,8 @@
+   log : Real.log (T:ℝ) ≤ (d:ℝ)/64
+ 
+ theorem Tiny.pure_charge (h : Tiny d T) :
+-    (T:ℝ)*(4*T*(3/4:ℝ)^d*exp ((d:ℝ)/16)) ≤ 1/16 := by
++    (T:ℝ)*(4*T*ordQ^d*exp ((d:ℝ)/16)) ≤ 1/16 := by
++  have := ordQ_pos
+   have hp := h.pos
+   refine le_trans ?_ head_cost
+   rw [← log_le_iff_le_exp (by positivity),log_mul (by positivity) (by positivity),
+@@ -56,8 +57,8 @@
+     log_mul (by positivity) (by positivity),log_pow]
+   linarith only [log_le_sub_one_of_pos (by norm_num : (0:ℝ)<4),
+     mul_le_mul_of_nonneg_left
+-      (log_le_sub_one_of_pos (by norm_num : (0:ℝ)<3/4)) (Nat.cast_nonneg d),
+-    h.log,show (1024:ℝ) ≤ d by exact_mod_cast h.wide]
++      (log_le_sub_one_of_pos ordQ_pos) (Nat.cast_nonneg d),
++    mul_le_mul_of_nonneg_right ordQ_range.2.le (Nat.cast_nonneg d),h.log,show (1024:ℝ) ≤ d by exact_mod_cast h.wide]
+ 
+ theorem Tiny.mixed_charge (h : Tiny d T) :
+     (T:ℝ)*(2*2^d*exp (-2*d)) ≤ 1/16 := by
+--- RawRuns.lean
++++ RawRuns.lean
+@@ -8,6 +8,10 @@
+ open scoped Classical
+ 
+ variable {m d n t : ℕ} {a M : ℝ} {P : Class m}
++
++def stretch : ℝ := (ordQ+ordP*3)/2
++theorem stretch_pos : 0 < stretch := by unfold stretch; have := ordP_pos; have := ordQ_pos; positivity
++theorem stretch_le : stretch ≤ 3/4 := by unfold stretch; linarith [ord_add,ordP_le]
+ 
+ def runPay (d t : ℕ) (c : Counts) := pay d c * (1+spread d t c.sum)
+ def zeroPay (d t : ℕ) (c : Counts) := pay d c * spread d t c.sum
+@@ -23,16 +27,15 @@
+   exact add_nonneg (pay_nonneg ..) (zeroPay_nonneg ..)
+ 
+ theorem zeroPay_total (d n : ℕ) :
+-    ∑ c ∈ book d n, zeroPay d (n*d) c = (2:ℝ)^d * (3/4)^(n*d) := by
++    ∑ c ∈ book d n, zeroPay d (n*d) c = (2:ℝ)^d * stretch^(n*d) := by
+   calc
+     _ = (∑ c ∈ book d n, pay d c * (3:ℝ)^c.sum) * (2^d/2^(n*d)) := by
+       rw [sum_mul]
+       exact sum_congr rfl fun c _ => by unfold zeroPay spread; ring
+-    _ = _ := by rw [pay_transform,show (3+3:ℝ)/4=3/2 by norm_num,div_pow,div_pow,
+-                    show (4:ℝ)^(n*d) = 2^(n*d)*2^(n*d) by rw [← mul_pow]; norm_num]; ring
++    _ = _ := by rw [pay_transform,stretch,div_pow]; ring
+ 
+ theorem runPay_total (d n : ℕ) :
+-    ∑ c ∈ book d n, runPay d (n*d) c = 1 + (2:ℝ)^d * (3/4)^(n*d) := by
++    ∑ c ∈ book d n, runPay d (n*d) c = 1 + (2:ℝ)^d * stretch^(n*d) := by
+   simp only [runPay_eq,sum_add_distrib,pay_total,zeroPay_total]
+ 
+ theorem fibre_cost {c : Counts} (V : Finset (Ring3 m)) (z : Ring3 m → ℝ)
+@@ -60,7 +63,7 @@
+ theorem Bound.ofTerminal (n : ℕ) (x : ℝ)
+     (hP : ∀ c v z, P c v z → c ∈ book d n ∧ OpenRun d (n*d) v ∧
+       post d c v = 0 ∧ x ≤ z)
+-    (hM : (2:ℝ)^d * (3/4)^(n*d) * exp (-x) ≤ M) :
++    (hM : (2:ℝ)^d * stretch^(n*d) * exp (-x) ≤ M) :
+     Bound d 0 P M := by
+   refine Bound.byCount (book d n) (fun c => zeroPay d (n*d) c * exp (-x))
+     (fun _ _ => mul_nonneg (zeroPay_nonneg ..) (exp_pos _).le)
+--- RawShort.lean
++++ RawShort.lean
+@@ -31,6 +31,7 @@
+ 
+ theorem unmarked_bound (h : Tiny d T) (m : ℕ) :
+     Bound d 0 (unmarked m d T) (1/16) := by
++  have := ordQ_pos
+   have hd : 0 < d := (by norm_num : 0 < 1024).trans_le h.wide
+   refine Bound.finiteLengths T (by positivity) h.pure_charge
+     (fun c _ _ hh => (width_ge hd c).trans_lt hh.2.2.1) ?_
+@@ -51,6 +52,7 @@
+ 
+ theorem recorded_bound (h : Tiny d T) (m : ℕ) :
+     Bound d 0 (recorded m d T) (1/16) := by
++  have := ordQ_pos
+   have hd : 0 < d := (by norm_num : 0 < 1024).trans_le h.wide
+   refine Bound.finiteLengths T (by positivity) h.mixed_charge
+     (fun c _ _ hh => (width_ge hd c).trans_lt hh.2.2.1) ?_
+@@ -61,8 +63,8 @@
+     exact ⟨book_mem.mpr ⟨hc,hf⟩,by rw [width,hc],ho,hz⟩
+   · rw [runPay_total,neg_mul]
+     refine mul_le_mul_of_nonneg_right ?_ (exp_pos _).le
+-    have he : (2:ℝ)^d*(3/4)^(n*d) ≤ 2^d :=
+-      mul_le_of_le_one_right (by positivity) (pow_le_one₀ (by norm_num) (by norm_num))
++    have he : (2:ℝ)^d*stretch^(n*d) ≤ 2^d :=
++      mul_le_of_le_one_right (by positivity) (pow_le_one₀ stretch_pos.le (by linarith [stretch_le]))
+     linarith only [he,one_le_pow₀ (by norm_num : (1:ℝ) ≤ 2) (n:=d)]
+ 
+ end MathFind.Raw
+--- RawTick.lean
++++ RawTick.lean
+@@ -44,7 +44,7 @@
+ theorem band_peak (h4 : 4 ∣ d) {v : Ring3 m} {c : Counts} {z : ℝ}
+     (h : Tick d k c v z b) (hp : unitSize (ht b) = p) :
+     rowMass b.t b.r * (2:ℝ)^p ≤ 2/2^(31*p) := by
+-  have ht : 4 ∣ b.t := h.time.symm ▸ dvd_mul_of_dvd_right h4 c.length
++  have _ht : 4 ∣ b.t := h.time.symm ▸ dvd_mul_of_dvd_right h4 c.length
+   have hn := (unitSize_bound h.elig.lower).1
+   have hu : b.t ≠ 0 := by
+     intro hh
+@@ -54,7 +54,7 @@
+   have hl : 2^(64*p) ≤ b.t := (pow_le_pow_right₀ (by decide : 1 ≤ (2:ℕ)) hn).trans
+     (Nat.pow_log_le_self _ hu)
+   rw [le_div_iff₀ (by positivity),mul_assoc,← pow_add,show p+31*p=32*p by omega]
+-  exact atom_small ht h.motion.hits hl
++  exact atom_small h.reg.1 hl
+ 
+ theorem band_bound (hd : 0 < d) (h4 : 4 ∣ d) (hK : d ≤ 2^(2^k))
+     (m p i : ℕ) :
+--- RawView.lean
++++ RawView.lean
+@@ -52,7 +52,7 @@
+ theorem view_average (d H n : ℕ) (ε x : ℝ) (z : Word → ℝ)
+     (hz : ∀ u v : Word, u.length = n*d → v.length = n*d →
+         visible d (n*d) u v → z u = z v) :
+-    avg (n*d) (fun w => |z w| * mark (x ≤ cover d H (n*d) ε w)) =
++    trial (n*d) (fun w => |z w| * mark (x ≤ cover d H (n*d) ε w)) =
+       ∑ c ∈ book d n, pay d c * (|z (representative d c)| * mark (x ≤ view d H ε c)) := by
+   apply visible_average
+   intro c hc w hw
+--- ResetGap.lean
++++ ResetGap.lean
+@@ -95,7 +95,7 @@
+ reset. Alignment of both endpoints supplies the local length test. -/
+ theorem gapSections_local {d H : ℕ} {ε A K : ℝ}
+     (hl : ∀ N : ℕ, d ∣ N → ∀ (j : ℕ) (x : ℤ),
+-       avg N (fun w => exp (-A*cover d H N ε w)*probe (min j (ones w)) x w) ≤ K) :
++       trial N (fun w => exp (-A*cover d H N ε w)*probe (min j (ones w)) x w) ≤ K) :
+     GapSections d H ε A K := by
+   intro a b hab ha hb u hu
+   refine ⟨fun v => exp (-A*cover d H (b-a) ε v),fun _ => (exp_pos _).le,?_,
+@@ -106,7 +106,7 @@
+ theorem gapSections_of_local {d H : ℕ} {ε A K : ℝ}
+     (_hd : 0 < d)
+     (hl : ∀ N : ℕ, d ∣ N → ∀ (j : ℕ) (x : ℤ),
+-       avg N (fun w => exp (-A*cover d H N ε w)*probe (min j (ones w)) x w) ≤ K) :
++       trial N (fun w => exp (-A*cover d H N ε w)*probe (min j (ones w)) x w) ≤ K) :
+     GapSections d H ε A K :=
+   gapSections_local hl
+ 
+--- SignedCells.lean
++++ SignedCells.lean
+@@ -45,31 +45,31 @@
+   exact he.choose_spec
+ 
+ def atom (d N : ℕ) (f : Word → ℝ) (c : Cell) :=
+-  avg N (fun w => if sig d N w = c then f w else 0)
++  trial N (fun w => if sig d N w = c then f w else 0)
+ 
+ theorem atom_nonneg (d N : ℕ) (f : Word → ℝ) (c : Cell) (hn : ∀ w, 0 ≤ f w) :
+     0 ≤ atom d N f c := by
+-  rw [← avg_const N 0]
+-  apply avg_mono
++  rw [← trial_const N 0]
++  apply trial_mono
+   intro w
+   split
+   · exact hn w
+   · exact le_rfl
+ 
+ theorem cell_identity (d N : ℕ) (f : Word → ℝ) (z : Cell → ℝ) :
+-    avg N (fun w => z (sig d N w) * f w) =
++    trial N (fun w => z (sig d N w) * f w) =
+       ∑ c ∈ cells d N, z c * atom d N f c := by
+   have h (c : Cell) : z c * atom d N f c =
+-      avg N (fun w => z c * (if sig d N w = c then f w else 0)) := by
+-    rw [avg_mul,atom]
++      trial N (fun w => z c * (if sig d N w = c then f w else 0)) := by
++    rw [trial_mul,atom]
+   simp_rw [h]
+-  rw [← avg_sum N (cells d N) (fun c w => z c * (if sig d N w = c then f w else 0))]
+-  apply avg_eqOn
++  rw [← trial_sum N (cells d N) (fun c w => z c * (if sig d N w = c then f w else 0))]
++  apply trial_eqOn
+   intro w hw
+   simp [mul_ite,cell_mem d hw]
+ 
+ theorem atom_sum (d N : ℕ) (f : Word → ℝ) :
+-    ∑ c ∈ cells d N, atom d N f c = avg N f := by
++    ∑ c ∈ cells d N, atom d N f c = trial N f := by
+   simpa using (cell_identity d N f (fun _ => 1)).symm
+ 
+ def charge (d N H : ℕ) (ε σ F : ℝ) (s : Finset ℕ) (w : Word) : ℝ :=
+@@ -80,8 +80,8 @@
+   sum_nonneg (fun _ _ => mul_nonneg (exp_pos _).le (mark_nonneg _))
+ 
+ theorem charge_mean (d N H : ℕ) (ε σ F : ℝ) (s : Finset ℕ) (z : Word → ℝ) :
+-    avg N (fun w => |z w| * charge d N H ε σ F s w) =
+-      ∑ m ∈ s, exp (F*m) * avg N
++    trial N (fun w => |z w| * charge d N H ε σ F s w) =
++      ∑ m ∈ s, exp (F*m) * trial N
+         (fun w => |z w| * mark (σ*m ≤ cover d H N ε w)) := by
+   let g (m : ℕ) (w : Word) := exp (F*m) * (|z w| * mark (σ*m ≤ cover d H N ε w))
+   have he : (fun w => |z w| * charge d N H ε σ F s w) =
+@@ -92,7 +92,7 @@
+     apply sum_congr rfl
+     intro m _
+     ring
+-  rw [he,avg_sum N s g]
+-  exact sum_congr rfl (fun _ _ => avg_mul _ _ _)
++  rw [he,trial_sum N s g]
++  exact sum_congr rfl (fun _ _ => trial_mul _ _ _)
+ 
+ end MathFind.Signed
+--- SignedDual.lean
++++ SignedDual.lean
+@@ -56,24 +56,24 @@
+   linarith only [ha]
+ 
+ theorem projected_le {d N : ℕ} (f b : Word → ℝ) {z : Word → ℝ} (hz : Legal d N z) :
+-    |avg N (fun w => z w * f w)| ≤
+-      excess d N f b + avg N (fun w => |z w| * b w) := by
++    |trial N (fun w => z w * f w)| ≤
++      excess d N f b + trial N (fun w => |z w| * b w) := by
+   let a (c : Cell) := z (pick d N c)
+   have hn (c : Cell) (hc : c ∈ cells d N) : |a c| ≤ 1 := hz.1 _ (pick_ok hc).1
+   have hw (w : Word) (h : w.length = N) : z w = a (sig d N w) := by
+     have hp := pick_ok (cell_mem d h)
+     exact hz.2 _ _ h hp.1 (visible_iff.mpr hp.2.symm)
+-  have h1 := avg_eqOn N (f := fun w => z w * f w)
++  have h1 := trial_eqOn N (f := fun w => z w * f w)
+     (g := fun w => a (sig d N w) * f w) (fun w h => by rw [hw w h])
+-  have h2 := avg_eqOn N (f := fun w => |z w| * b w)
++  have h2 := trial_eqOn N (f := fun w => |z w| * b w)
+     (g := fun w => |a (sig d N w)| * b w) (fun w h => by rw [hw w h])
+   rw [h1,h2,cell_identity d N f a,cell_identity d N b (fun c => |a c|),excess,
+     ← sum_add_distrib]
+   exact (abs_sum_le_sum_abs _ _).trans (sum_le_sum (fun c hc => local_le _ _ (hn c hc)))
+ 
+ theorem attain (d N : ℕ) (f b : Word → ℝ) :
+-    ∃ z, Legal d N z ∧ excess d N f b + avg N (fun w => |z w| * b w) =
+-                      avg N (fun w => z w * f w) := by
++    ∃ z, Legal d N z ∧ excess d N f b + trial N (fun w => |z w| * b w) =
++                      trial N (fun w => z w * f w) := by
+   let a (c : Cell) := extremal (atom d N f c) (atom d N b c)
+   refine ⟨fun w => a (sig d N w), ⟨fun _ _ => extremal_bound _ _,
+     fun _ _ _ _ h => congrArg a (visible_iff.mp h)⟩, ?_⟩
+@@ -81,8 +81,8 @@
+   exact sum_congr rfl (fun _ _ => extremal_eq _ _)
+ 
+ theorem dual_iff {d N : ℕ} {f b : Word → ℝ} {U : ℝ} :
+-    (∀ z, Legal d N z → |avg N (fun w => z w * f w)| ≤
+-        U + avg N (fun w => |z w| * b w)) ↔ excess d N f b ≤ U := by
++    (∀ z, Legal d N z → |trial N (fun w => z w * f w)| ≤
++        U + trial N (fun w => |z w| * b w)) ↔ excess d N f b ≤ U := by
+   constructor
+   · intro h
+     obtain ⟨z,hz,he⟩ := attain d N f b
+--- SignedTransfer.lean
++++ SignedTransfer.lean
+@@ -40,7 +40,7 @@
+   intro m _
+   unfold fee
+   apply mul_le_mul_of_nonneg_left _ (exp_pos _).le
+-  apply avg_mono
++  apply trial_mono
+   intro w
+   change |mark (¬ closeEvent d N H L ε δ u w)| *
+     mark (σ * (m:ℝ) ≤ cover d (H L) N ε w) ≤
+--- VisibleBound.lean
++++ VisibleBound.lean
+@@ -19,8 +19,8 @@
+       (∀ u v : Word, u.length = (h+1)*d → v.length = (h+1)*d →
+         visible d ((h+1)*d) u v → z u = z v) →
+       ∃ bins : Finset ℕ, (∀ m ∈ bins, (sizeLog d (j-1) h)^2 ≤ C*m) ∧
+-        |avg ((h+1)*d) (fun w => z w * flag d j h x w)| ≤
+-          U (j,h) + ∑ m ∈ bins, exp (F*m) * avg ((h+1)*d)
++        |trial ((h+1)*d) (fun w => z w * flag d j h x w)| ≤
++          U (j,h) + ∑ m ∈ bins, exp (F*m) * trial ((h+1)*d)
+             (fun w => |z w| * mark (σ*m ≤ cover d H ((h+1)*d) ε w))
+ 
+ end MathFind.Bridge

@@ -1,0 +1,57 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Checked 126 upstream hashes
+Compiled 20 of 144 modules
+Compiled 40 of 144 modules
+Compiled 60 of 144 modules
+Compiled 80 of 144 modules
+Compiled 100 of 144 modules
+Compiled 120 of 144 modules
+'Ordinary.comparison' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OEIS.A005186_ratio' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OEIS.A176866_ratio' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OMA.S_oeis_a176014.eq_A005186' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OMA.S_oeis_a176014.main' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Ordinary.root_limit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Ordinary.ordinary_limits' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Ordinary.both_limits' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Ordinary.Ray.joint_limit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Ordinary.gap_limit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OMA.S_oeis_a391769.main' depends on axioms: [propext, Classical.choice, Quot.sound]
+Compiled 140 of 144 modules
+'OEIS.constants' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OEIS.normalized' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OEIS.ratios' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Ordinary.adj_lower' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Ordinary.FixedDistance.uniform_lower' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Ordinary.FixedDistance.positive_pair_limit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Ordinary.FixedDistance.adjacent_lower' depends on axioms: [propext, Classical.choice, Quot.sound]
+Compiled 144 of 144 modules
+Found proofs:
+  Collatz.Marked.signed
+  Ordinary.comparison
+  Ordinary.adj_injection
+  Ordinary.adj_lower
+  Ordinary.FixedDistance.limit
+  Ordinary.FixedDistance.uniform_lower
+  Ordinary.FixedDistance.positive_pair_limit
+  Ordinary.FixedDistance.adjacent_lower
+  Ordinary.root_limit
+  Ordinary.ordinary_limits
+  Ordinary.both_limits
+  Ordinary.Ray.joint_limit
+  Ordinary.gap_limit
+  OEIS.A005186_ratio
+  OEIS.A176866_ratio
+  OMA.S_oeis_a391769.main
+  OEIS.constants
+  OEIS.normalized
+  OEIS.ratios
+  OMA.S_oeis_a176014.eq_A005186
+  OMA.S_oeis_a176014.main
+Axioms: ['Classical.choice', 'Quot.sound', 'propext']
+Lean default kernel accepts the solution
+con-ron: 1 inductive blocks modelled in-process: Lean.Syntax (30 generated records, checked by the fold as declarations and not counted as records of the file)
+con-ron: accepted 26177 declarations (--verified)
+con-leche: 1 inductive blocks modelled in-process: Lean.Syntax (30 generated records, checked by the fold as declarations and not counted as records of the file)
+con-leche: accepted 26177 declarations (--verified)
+PASS ordinary

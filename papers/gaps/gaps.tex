@@ -1,0 +1,492 @@
+\documentclass[11pt]{amsart}
+\usepackage{amssymb}
+\setlength{\textwidth}{5.5in}
+\setlength{\oddsidemargin}{0.5in}
+\setlength{\evensidemargin}{0.5in}
+\setlength{\textheight}{8.3in}
+\usepackage[hidelinks,pdfusetitle]{hyperref}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\newcommand{\R}{\mathbb R}
+\newcommand{\oeis}[1]{\href{https://oeis.org/A#1}{A#1}}
+\newcommand{\Boc}{Bob\v{c}\'ik}
+\newcommand{\src}[2]{\href{https://github.com/bbobcik/math/blob/db25ce5e602e91eae0480e6595f6dee304c51d9a/collatz/#1}{#2}}
+\newcommand{\lean}[1]{{\fontsize{10}{11}\selectfont\texttt{#1}}}
+\newcommand{\eps}{\varepsilon}
+\allowdisplaybreaks[2]
+\raggedbottom
+\emergencystretch=1.5em
+\author{Yusuke Takagi}
+\date{December 26, 2026}
+\title[Gaps and pairs in Collatz hitting sets]{Gaps and fixed-distance pairs in ordinary Collatz hitting sets}
+\keywords{Collatz map, hitting times, two-point correlations, consecutive integers, OEIS A391769, Lean 4}
+\begin{document}
+\begin{abstract}
+Let \(S_n\) consist of the positive integers reaching one in at
+most \(n\) ordinary Collatz steps. For every fixed positive integer
+\(d\), the proportion of \(x\) in \(S_n\) with \(x+d\) also in
+\(S_n\) has a positive limit. This holds even when \(x\) is restricted
+to a fixed residue class modulo a power of three, with a lower bound
+depending only on \(d\). For adjacent pairs the bound is \(q^2/4\),
+where \(q=(\sqrt{21}-3)/2\). We deduce that the number of gaps
+between consecutive runs in \(S_n\) is asymptotic to a positive
+constant times \(q^{-n}\). The proof combines single-class counts
+from a companion paper with an oscillation estimate for pairs of
+affine forms and explicit trajectories that reduce the distance.
+\end{abstract}
+\maketitle
+
+\section{Gaps and consecutive pairs}
+We use ordinary time for the Collatz map
+\[
+ C(x)=\begin{cases}x/2& (x\ \text{even}),\\3x+1&(x\ \text{odd}).\end{cases}
+\]
+Let \(S_n=\{x\ge1:C^i x=1\text{ for some }0\le i\le n\}\)
+and \(V_n=|S_n|\). Each inverse step increases a positive integer by
+at most a factor of two, and \(2^n\) reaches one in \(n\) steps.
+Thus \(\max S_n=2^n\). Put
+\[
+ D_n=\#\{x:x,x+1\in S_n\},\qquad
+ G_n=\#\{x\in S_n:x+1\notin S_n,\ x<2^n\}.
+\]
+Each gap contributes once. For instance,
+\(S_5=\{1,2,4,5,8,16,32\}\), so \(D_5=2\) and \(G_5=4\).
+Counting the points with a successor in \(S_n\) and setting aside its maximum gives
+\begin{equation}\label{partition}
+ G_n=V_n-D_n-1.
+\end{equation}
+To compare with \oeis{391769}~\cite{oeis}, order the elements as
+\(x_1<\cdots<x_{V_n}\). The entry uses at most \(n\) steps, starts
+at \(n=0\), and its program counts indices \(i<V_n\) with
+\(x_{i+1}-x_i>1\). Such an index gives exactly the left endpoint
+\(x_i\) counted by \(G_n\). There is no index for the infinite tail
+after \(2^n\). In particular the four gaps at \(n=5\) agree with
+the entry's example. This is also the convention in the formal
+ratio question~\cite{oma}.
+
+Write
+\[
+ q=\frac{\sqrt{21}-3}{2},\qquad p=1-q=\frac{q^2}{3},
+ \qquad \gamma=q^{-1}=\frac{3+\sqrt{21}}6 .
+\]
+\begin{theorem}\label{main}
+There are constants \(B>0\) and \(m\) with
+\(0<q^2/4\le m\le 2p<1\) such that
+\[
+ q^n V_n\longrightarrow B,\qquad
+ \frac{D_n}{V_n}\longrightarrow m,\qquad
+ q^n G_n\longrightarrow (1-m)B .
+\]
+In particular, \(G_{n+1}/G_n\to\gamma\).
+\end{theorem}
+
+The same question arises for any fixed separation \(d\). For
+\(j\ge0\) and \(a\in\Z\) let
+\[
+ S_n(j,a)=S_n\cap(a+3^j\Z),\qquad
+ D_n(d;j,a)=\#\{x\in S_n(j,a):x+d\in S_n\}.
+\]
+Only the left endpoint is restricted to the class. Write
+\(D_n(d)=D_n(d;0,0)\), so \(D_n(1)=D_n\).
+
+\begin{theorem}[Fixed distances]\label{distance}
+For every integer \(d\ge1\) there is a number \(\lambda_d>0\)
+such that for every fixed \(j\ge0\) and \(a\in\Z\) the limit
+\[
+ m_{j,a}(d)=\lim_{n\to\infty}
+ \frac{D_n(d;j,a)}{|S_n(j,a)|}
+\]
+exists and is at least \(\lambda_d\). In particular
+\(D_n(d)/V_n\to m_d=m_{0,0}(d)>0\).
+One can take \(\lambda_1=q^2/4\) and, for \(d>1\),
+\begin{equation}\label{lambda}
+ \lambda_d=
+ \begin{cases}
+ q\lambda_{d/2} & d\ \text{even},\\
+ (q^3/3)\lambda_{(3d+1)/4} & d\equiv1\pmod4,\\
+ (q^3/3)\lambda_{(3d-1)/4} & d\equiv3\pmod4 .
+ \end{cases}
+\end{equation}
+\end{theorem}
+
+A one-variable limit controls neither the existence nor the
+positivity of these pair limits on its own. For existence we put the
+two coordinates in a family closed under splitting the input by
+parity (Sections~3--4). For positivity we choose the input parities
+so that both coordinates spend the same number of steps while their
+distance decreases (Section~5). The lower bound is independent of
+the ternary class. Convergence is asserted separately for each
+fixed class and distance.
+
+\section{The one-variable input}
+We use the following result of the companion paper
+\cite[Theorem~1.1]{ordinary}. For some \(B>0\) and every fixed
+\(j\ge0\), \(u\in\Z\),
+\begin{equation}\label{single}
+ q^n |S_n\cap (u+3^j\Z)|\longrightarrow B/3^j .
+\end{equation}
+The same constant works in every class. In terms of the
+normalized first-hit constant \(c_*\) of that paper, \(B=c_*/p\).
+The case \(j=0\) gives the first limit of Theorem~\ref{main}.
+The proof below requires only pointwise convergence in \((j,u)\).
+The companion proof adapts the analytic estimates of
+singletaps~\cite{st} and \Boc~\cite{bob} to ordinary time.
+The present argument uses no independence assumption on
+neighboring orbits.
+
+Related questions concern consecutive integers of equal Collatz
+height~\cite{gao} and the coalescence of affine starting
+values~\cite{affine}. Our denominator counts the starts reaching one
+by a common deadline. The two hitting times may differ. We will use
+coalescence to construct a subset of the pairs counted here.
+
+\section{Splitting the input}
+Each parity split replaces the common input \(z\) by \(2v+i\). We keep the
+power of three in each slope because its exponent records exactly
+how many extra ordinary steps that coordinate has spent.
+
+For an affine map \(\phi(z)=u+3^j z\), let \(j_\phi=j\) and set
+\[
+ I_n(\phi)=\{z\in\Z:\phi(z)\in S_{n-j_\phi}\},\quad
+ W_n(\phi,\psi)=q^n|I_n(\phi)\cap I_n(\psi)|.
+\]
+Write \(r=\sqrt{q/3}\) and \(w_\phi=r^{j_\phi}\).
+Only \(n\ge\max(j_\phi,j_\psi)\) is needed. As \(\phi\) maps \(\Z\)
+bijectively onto its residue class, equation~\eqref{single} gives
+\begin{equation}\label{marg}
+ q^n|I_n(\phi)|\longrightarrow B(q/3)^{j_\phi}=B w_\phi^2 .
+\end{equation}
+
+Let \(T\) be the shortcut map with odd branch \((3x+1)/2\)
+and even branch \(x/2\), extended to all integers. For
+\(i\in\{0,1\}\), let \(b_i(\phi)\in\{0,1\}\) be the parity of
+\(\phi(i)\) and put
+\[
+ \phi_i(v)=T(\phi(i))+3^{j_\phi+b_i(\phi)}v .
+\]
+Since the slope is odd, \(b_0(\phi)\) and \(b_1(\phi)\) are distinct.
+Direct substitution gives
+\[
+ T(\phi(2v+i))=\phi_i(v),\qquad w_{\phi_i}=r^{b_i(\phi)} w_\phi.
+\]
+
+\begin{lemma}\label{split}
+For \(n\ge\max(j_\phi,j_\psi)+2\),
+\[
+ W_{n+1}(\phi,\psi)=q\bigl(W_n(\phi_0,\psi_0)+W_n(\phi_1,\psi_1)\bigr).
+\]
+\end{lemma}
+\begin{proof}
+For \(N\ge3\) and an integer \(x\) of parity \(b\), membership
+in \(S_N\) is equivalent to \(T(x)\in S_{N-1-b}\).
+For \(x>1\) this follows by taking one ordinary step if even
+and two if odd, since the intermediate odd-branch image exceeds
+one. For \(x=1\), the shortcut image two returns in one step.
+A nonpositive integer cannot have positive shortcut image.
+Apply this equivalence at \(x=\phi(2v+i)\) with
+\(N=n+1-j_\phi\) and similarly for \(\psi\). The two input parities
+are disjoint. Multiplication by \(q^{n+1}\) proves the identity.
+\end{proof}
+
+\section{Convergence of joint counts}
+The marginal limits give a bound for the possible oscillation of
+each joint count. Normalizing this bound by the geometric mean of
+the two marginal weights makes a parity disagreement strictly
+contractive. We will show that each distinct pair must benefit
+from such a disagreement.
+
+For a bounded sequence \(a\), put
+\(\omega(a)=\limsup a_n-\liminf a_n\). It is invariant under finite
+shifts and subadditive. Denote \(\omega(W_\bullet(\phi,\psi))\) by
+\(\omega(\phi,\psi)\). For \(L\ge0\), let \(H(L)\) mean that
+\(\omega(\phi,\psi)\le Lw_\phi w_\psi\) for every pair. Equation~\eqref{marg}
+and nonnegativity give
+\[
+ \omega(\phi,\psi)\le B\min(w_\phi^2,w_\psi^2)\le B w_\phi w_\psi.
+\]
+Thus \(H(B)\) holds. Moreover \(\omega(\phi,\phi)=0\).
+
+Assume \(H(L)\). By Lemma~\ref{split}, an upper bound
+\(L a_i w_{\phi_i}w_{\psi_i}\) for each child gives the parent bound
+\begin{equation}\label{parent}
+ \frac{\omega(\phi,\psi)}{w_\phi w_\psi}
+ \le Lq\sum_{i=0,1} a_i r^{b_i(\phi)+b_i(\psi)}.
+\end{equation}
+If the parities disagree at zero, they disagree at one as well.
+Taking \(a_i=1\) gives the factor \(2qr\le9/10\), since
+\(q<4/5\) and \(r<53/100\).
+If the parities agree, the two weights are \(q\) and \(qr^2=p\),
+whose sum is one. The next two lemmas handle this case.
+
+\begin{lemma}\label{separated}
+Suppose \(2^d\nmid \phi(z)-\psi(z)\) for every integer \(z\) and some
+\(d\ge0\). Under \(H(L)\),
+\(\omega(\phi,\psi)\le(9/10)Lw_\phi w_\psi\).
+\end{lemma}
+\begin{proof}
+Induct on \(d\). The premise is impossible for \(d=0\).
+We have already treated opposite parities. Otherwise, for both
+\(i\) and every \(v\),
+\begin{equation}\label{difference}
+ 2(\phi_i(v)-\psi_i(v))
+ =3^{b_i(\phi)}\bigl(\phi(2v+i)-\psi(2v+i)\bigr).
+\end{equation}
+The multiplier is odd, so each child satisfies the premise with
+\(d-1\). Use the induction bounds in~\eqref{parent} and add the
+weights \(p+q=1\).
+\end{proof}
+
+\begin{lemma}\label{improve}
+For all \(L\ge0\), \(H(L)\) implies \(H(99L/100)\).
+\end{lemma}
+\begin{proof}
+It remains to consider distinct maps with matching parities.
+Let \(\delta=\phi-\psi\). Its two values at zero and one are even and
+cannot both vanish. Let \(2^d\) be the largest power of two dividing
+both. Choose \(i\) with \(2^{d+1}\nmid\delta(i)\). The slope
+\(\delta(1)-\delta(0)\) is divisible by \(2^d\), so for every \(v\),
+\[
+ \delta(2v+i)\equiv\delta(i)\pmod{2^{d+1}} .
+\]
+By~\eqref{difference}, \(2^d\nmid \phi_i(v)-\psi_i(v)\) for all
+\(v\). Lemma~\ref{separated} therefore gives the improved factor
+\(9/10\) on this child. The other child retains the original bound.
+The smaller of the two weights is \(p>1/5\), so the factor in
+\eqref{parent} is at most \(1-p/10<99/100\).
+\end{proof}
+
+\begin{proposition}\label{joint}
+For every pair \(\phi,\psi\), the sequence \(W_n(\phi,\psi)\) converges.
+\end{proposition}
+\begin{proof}
+Iteration gives \(H((99/100)^k B)\) for every \(k\).
+Consequently every bounded sequence under consideration has zero
+oscillation. The iteration improves an asymptotic bound. It does
+not supply a geometric error estimate in \(n\).
+\end{proof}
+
+\section{Positive limits at every fixed distance}\label{positive}
+\subsection{Existence}
+Put \(\phi(z)=3^j z+a\) and \(\psi(z)=3^j z+a+d\). Their
+exponents coincide, so the joint count in Section~3 satisfies
+\[
+ W_{n+j}(\phi,\psi)=q^{n+j}D_n(d;j,a).
+\]
+Proposition~\ref{joint} gives convergence. By~\eqref{single} the
+denominator \(|S_n(j,a)|\) is eventually positive, and division gives
+\begin{equation}\label{scaled}
+ 3^j q^n D_n(d;j,a)\longrightarrow B\,m_{j,a}(d).
+\end{equation}
+We allow \(d=0\) in this formula, with \(m_{j,a}(0)=1\).
+For \(d\ge1\) we know so far only that \(0\le m_{j,a}(d)\le1\).
+
+\subsection{Prescribing a branch inside a ternary class}
+Suppose that for all integer \(z\), two starts \(x=2^h z+c\) and
+\(x+d\) go in \(k\) ordinary steps to
+\[
+ y=3^\nu z+b,\qquad y+e,
+\]
+respectively, with \(h,k,\nu,e\ge0\). For a specified \(j,a\) there is a
+unique class \(t\bmod 3^j\) with \(2^h t+c\equiv a\bmod 3^j\),
+since two is invertible modulo \(3^j\). As \(z\) runs through
+this class, \(y\) runs bijectively through
+\(a'+3^{j+\nu}\Z\), where \(a'=3^\nu t+b\).
+Consequently each pair on the right below gives a distinct pair
+on the left,
+\begin{equation}\label{pull}
+ D_{n+k}(d;j,a)\ \ge\ D_n(e;j+\nu,a').
+\end{equation}
+Indeed, a nonpositive start cannot reach a positive integer, and
+a visit to one before the prescribed steps have ended is allowed.
+Multiplying by \(3^j q^{n+k}\) and using~\eqref{scaled} gives
+\begin{equation}\label{factor}
+ m_{j,a}(d)\ge q^k 3^{-\nu}m_{j+\nu,a'}(e).
+\end{equation}
+If two branches prescribe disjoint sets of left endpoints, we can
+add the contributions. For unequal costs \(k\), apply~\eqref{pull}
+at a common final deadline \(N\), using \(n=N-k\) for each branch
+before taking limits.
+
+\subsection{Adjacent pairs}
+There are two useful disjoint branches at distance one. The
+first coalesces in four steps,
+\[
+\begin{aligned}
+ 8z+4&\longmapsto4z+2\longmapsto2z+1
+       \longmapsto6z+4\longmapsto3z+2,\\
+ 8z+5&\longmapsto24z+16\longmapsto12z+8
+       \longmapsto6z+4\longmapsto3z+2 .
+\end{aligned}
+\]
+The second preserves adjacency in three steps,
+\begin{equation}\label{twoforms}
+ C^3(4z+1)=3z+1,\qquad C^3(4z+2)=3z+2 .
+\end{equation}
+The first branch starts at an even left endpoint and the second at
+an odd one. Thus for some class \(a'\bmod 3^{j+1}\) the combined
+bound is
+\[
+ m_{j,a}(1)\ge \frac{q^4}{3}+\frac{q^3}{3}m_{j+1,a'}(1).
+\]
+The first term uses \(m_{j+1,b'}(0)=1\) for every class \(b'\).
+Taking the infimum \(I=\inf_{j,a}m_{j,a}(1)\) yields
+\(I\ge q^4/3+(q^3/3)I\). Hence
+\begin{equation}\label{adjlower}
+ m_{j,a}(1)\ \ge\ \frac{q^4}{3-q^3}=\frac{q^2}{4},
+\end{equation}
+where the last equality uses \(q^2=3(1-q)\).
+The infimum is taken after passing to the limit in each fixed
+class. No estimate uniform in a growing modulus is needed.
+
+\subsection{Reducing a larger distance}
+\begin{proof}[Completion of the proof of Theorem~\ref{distance}]
+For \(d>1\) choose the following left endpoints. The two entries
+in the last column are obtained by halving or by~\eqref{twoforms}.
+\[
+\begin{array}{c|c|c|c}
+ d & x & k & (C^k x,C^k(x+d))\\ \hline
+ 2v   &2z   &1 &(z,z+v)\\
+ 4v+1 &4z+1 &3 &(3z+1,3z+3v+2)\\
+ 4v+3 &4z+2 &3 &(3z+2,3z+3v+4)
+\end{array}
+\]
+The new distances are \(v,3v+1,3v+2\), respectively. Each is
+positive and strictly smaller than \(d\) in the indicated range.
+The first row adds no ternary digit. Each of the other two adds
+one. Applying~\eqref{factor} and inducting on \(d\), starting
+with~\eqref{adjlower}, proves precisely~\eqref{lambda}.
+\end{proof}
+
+\section{Returning to gaps}
+\begin{proof}[Proof of Theorem~\ref{main}]
+By Theorem~\ref{distance}, \(m=m_1\ge q^2/4\).
+For \(\phi(z)=z\) and \(\psi(z)=z+1\), each parity choice for
+\(z\) makes one of the forms odd. The corresponding child has
+exponent one, so its normalized single count tends to \(Br^2\)
+by~\eqref{marg}. Bounding each intersection by that single count
+in Lemma~\ref{split} gives
+\[
+ Bm=\lim_{n\to\infty}q^nD_n\le 2qBr^2=2pB<B.
+\]
+Equation~\eqref{partition} gives \(q^nG_n\to(1-m)B>0\).
+Taking the quotient at consecutive indices proves the ratio.
+\end{proof}
+
+\subsection*{Finite counts}
+The bound \(0.15653<m<0.41743\) allows considerable room.
+Table~\ref{gtable} suggests a value near \(0.220\). The decimals
+are finite observations, with no certified precision for the limits.
+Starting at \(L_0=\{1\}\), we form \(L_{n+1}\) from all \(2y\)
+and the integers \((y-1)/3\) for \(y\in L_n\), \(y>4\),
+\(y\equiv4\bmod6\). The restriction excludes the return to one.
+We accumulate the levels and check the sorted gap count against
+\eqref{partition} in \texttt{checks/tables.py}.
+\begin{table}[ht]
+\caption{Adjacent pairs and gaps at five deadlines.}\label{gtable}
+\centering\small
+\begin{tabular}{rrrrrr}
+\hline
+\(n\)& \(V_n\)& \(D_n\)& \(G_n\)& \(D_n/V_n\)& \(q^nG_n\)\\
+\hline
+24 & 868 & 209 & 658 & 0.240783 & 2.389207 \\
+32 & 5618 & 1277 & 4340 & 0.227305 & 2.422109 \\
+40 & 36584 & 8117 & 28466 & 0.221873 & 2.441779 \\
+48 & 237665 & 52434 & 185230 & 0.220621 & 2.442121 \\
+56 & 1546625 & 340550 & 1206074 & 0.220189 & 2.444025 \\
+\hline
+\end{tabular}
+\end{table}
+
+Table~\ref{ptable} compares the explicit lower bounds with direct
+pair counts at several distances. For example \(7\) reduces to
+\(5\), then \(4,2,1\). Its two odd reductions each cost a factor
+\(q^3/3\), so the bound can be quite small. We do not assert that
+the selected branches account for all successful pairs.
+
+\begin{table}[ht]
+\caption{Fixed distances. The lower bounds and finite proportions
+are rounded to six decimals.}\label{ptable}
+\centering\small
+\begin{tabular}{rrrrr}
+\hline
+\(d\)&\(\lambda_d\)&\(D_{32}(d)/V_{32}\)&\(D_{48}(d)/V_{48}\)&\(D_{56}(d)/V_{56}\)\\
+\hline
+1 & 0.156534 & 0.227305 & 0.220621 & 0.220189 \\
+2 & 0.123864 & 0.202563 & 0.192431 & 0.191811 \\
+3 & 0.020456 & 0.097188 & 0.085027 & 0.084407 \\
+4 & 0.098012 & 0.181381 & 0.168822 & 0.168235 \\
+5 & 0.016187 & 0.171057 & 0.159796 & 0.159340 \\
+7 & 0.002673 & 0.071912 & 0.056693 & 0.056228 \\
+11 & 0.012808 & 0.085618 & 0.069446 & 0.068935 \\
+16 & 0.061369 & 0.153435 & 0.133086 & 0.132127 \\
+31 & 0.000010 & 0.046458 & 0.031233 & 0.029952 \\
+\hline
+\end{tabular}
+\end{table}
+
+\newpage
+\section*{Formal proof and attribution}
+The starting point is \lean{Ordinary.ordinary\_limits} in
+\lean{Visits.lean}. The files \lean{Rays.lean} and
+\lean{Separate.lean} contain the parity split and the divisibility
+argument. The joint limit is \lean{Ordinary.Ray.joint\_limit}
+in \lean{Oscillation.lean}.
+The proof uses eventual pairwise differences to express oscillation.
+The final partition and ratio are in \lean{Gap.lean}, and
+\lean{OEIS.constants} in \lean{Results.lean} identifies \(m\)
+and the limiting gap count. The file \lean{FixedDistance.lean} uses the four-step
+coalescence identity from \lean{Adjacency.lean}. In namespace
+\lean{Ordinary.FixedDistance}, \lean{limit} gives~\eqref{scaled}
+with the limiting mass \(B m_{j,a}(d)\).
+The theorem \lean{uniform\_lower} supplies a positive lower
+bound for this mass independent of \(j,a\), and
+\lean{positive\_pair\_limit} gives the unrestricted ratio.
+The declaration \lean{adjacent\_lower} proves \(m\ge q^2/4\)
+by iterating the affine inequality a finite number of times and
+then taking a geometric limit. Formula~\eqref{lambda} spells out
+the choices of lower bound made by the induction. The program
+\lean{checks/pairs.py} reproduces Table~\ref{ptable}.
+
+\subsection*{Use of AI}
+The author used Claude Opus 5.5 (Anthropic) and GPT-6.3 Astra (OpenAI) throughout the research.
+OpenAI Codex also assisted with drafting, revision, reference checks
+and the verification of Lean proofs. The author takes responsibility
+for the results and their presentation.
+
+\begin{thebibliography}{9}
+\bibitem{ordinary}
+Yusuke Takagi, \emph{First-hit counts in ordinary Collatz time},
+companion manuscript, 2026, Theorem~1.1 and Section~6.
+See \lean{papers/ordinary/ordinary.tex} in the same repository.
+The single-class limits are formalized
+in \lean{Visits.lean}.
+\bibitem{oeis}
+Markus Sigg, \oeis{391769}, 19 December 2025,
+in \emph{The On-Line Encyclopedia of Integer Sequences}, OEIS Foundation Inc.
+\bibitem{oma}
+Left to Solve,
+\href{https://github.com/lefttosolve2/open-math-agents/blob/4a6bcf0899da36fe50b4706c9b16cd7e6123cdb8/statements/oeis-a391769.lean}{Lean statement of A391769}.
+\bibitem{gao}
+Guo-Gang Gao, \href{https://doi.org/10.1016/0012-365X(93)90240-T}{\emph{On
+consecutive numbers of the same height in the Collatz problem}},
+Discrete Math. \textbf{112} (1993), 261--267.
+\bibitem{affine}
+Plasma AI, \href{https://github.com/plasma-ai/collatz/tree/e501190a82635e166e47e06e713026508bd8f32d/wiki/theory/models_computation/tao_power_rate/L14558_coalescence_metric_on_affine_maps}{\emph{Coalescence metric on affine maps}},
+Collatz research wiki, L14558, 2026.
+\bibitem{bob}
+Boleslav \Boc,
+\emph{Uniform exact-depth limits and sharp parity laws in pruned
+\(3x+1\) trees}, v1.0.0, 2026.
+\href{https://doi.org/10.5281/zenodo.25619200}{doi:10.5281/zenodo.25619200}.
+\src{uniform-limits/paper/introduction.tex}{Manuscript} and
+\src{marked/Profile/Step.lean}{Lean sources} at \lean{db25ce5}.
+\bibitem{st}
+singletaps, \emph{Collatz inverse trees, Applegate--Lagarias
+Conjecture C\(^{\prime}\) in Lean 4}, v2.0.0, 2026.
+\href{https://github.com/singletaps/collatz-inverse-tree-growth/tree/abebb367e66a9bc160b644778bf053689e194212/cprime}{\lean{cprime} at \lean{abebb36}}.
+\end{thebibliography}
+\end{document}

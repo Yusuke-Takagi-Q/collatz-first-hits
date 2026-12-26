@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "Please cite the relevant manuscript listed in papers/citations.bib. For the Lean development, cite this collection and the exact revision used."
+title: "First hits and gaps in Collatz dynamics"
+type: software
+authors:
+  - family-names: Takagi
+    given-names: Yusuke
+keywords:
+  - Collatz
+  - Lean 4
+  - number theory
+  - OEIS
+
+repository-code: "https://github.com/Yusuke-Takagi-Q/collatz-first-hits"

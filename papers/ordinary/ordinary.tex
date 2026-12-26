@@ -1,0 +1,1123 @@
+\documentclass[11pt]{amsart}
+\usepackage{amssymb}
+\setlength{\textwidth}{5.5in}
+\setlength{\oddsidemargin}{0.5in}
+\setlength{\evensidemargin}{0.5in}
+\setlength{\textheight}{8.3in}
+\usepackage[hidelinks,pdfusetitle]{hyperref}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\newcommand{\R}{\mathbb R}
+\newcommand{\oeis}[1]{\href{https://oeis.org/A#1}{A#1}}
+\newcommand{\Boc}{Bob\v{c}\'ik}
+\newcommand{\src}[2]{\href{https://github.com/bbobcik/math/blob/db25ce5e602e91eae0480e6595f6dee304c51d9a/collatz/#1}{#2}}
+\newcommand{\lean}[1]{{\fontsize{10}{11}\selectfont\texttt{#1}}}
+\newcommand{\eps}{\varepsilon}
+\allowdisplaybreaks[2]
+\raggedbottom
+\emergencystretch=1.5em
+\author{Yusuke Takagi}
+\date{December 26, 2026}
+\title[First-hit counts in ordinary Collatz time]{First-hit counts in ordinary Collatz time}
+\keywords{Collatz map, first hitting time, inverse trees, ternary residues, OEIS A005186, A176866, A176014, Lean 4}
+\begin{document}
+\begin{abstract}
+Let \(F_n\) count the positive integers that first reach one after
+\(n\) ordinary Collatz steps, counting an odd step and the next
+halving separately. We prove
+\(F_n=\gamma^n(c_*+O(\exp(-c\log^2(2+n))))\) for positive constants
+\(c_*,c\) and \(\gamma=(3+\sqrt{21})/6\).
+The limiting fraction of odd starts is \(1-1/\gamma\), and both
+individual and cumulative levels become equidistributed modulo
+each fixed power of three. We change the Bernoulli law in the
+inverse-tree estimates of singletaps and \Boc\ to account for
+the cost of an odd step. A signed estimate uniform in the root
+then gives a stable recurrence, and averaging proves positivity
+at the prescribed root. For comparison we deduce the shortcut
+ratio \(4/3\) for A060322 and A131450 from \Boc's pruned-tree results.
+\end{abstract}
+\maketitle
+
+\section{The ordinary clock}
+For \(x\ge1\) let \(C(x)=x/2\) for even \(x\) and \(C(x)=3x+1\)
+for odd \(x\). Put \(\tau(x)=\inf\{n\ge0:C^nx=1\}\), with
+the value infinity if necessary. Define
+\[
+ L_n=\{x\ge1:\tau(x)=n\},\qquad S_n=\bigcup_{a=0}^n L_a .
+\]
+Let \(F_n=|L_n|\) and let \(O_n\) count its odd starts.
+Thus \(F_0=O_0=1\). We count an odd step and the subsequent
+halving separately. For example \(L_5=\{5,32\}\). Both inverse
+branches increase a positive value by at most a factor of two,
+so \(2^n=\max L_n\). We write
+\[
+ q=\frac{\sqrt{21}-3}{2},\qquad
+ p=1-q=\frac{q^2}{3},\qquad
+ \gamma=q^{-1}=\frac{3+\sqrt{21}}6 .
+\]
+
+Write \(\rho_c(u)=\exp(-c\log^2(2+u))\) for \(u\ge0\).
+Throughout, \(O(\rho(u))\) means \(O(\rho_c(u))\) for some \(c>0\).
+The exponent can decrease from line to line. For a fixed power
+of three the implicit constants and exponent may depend on that power.
+
+\begin{theorem}\label{main}
+There is a constant \(c_*>0\) such that
+\[
+ q^n F_n=c_*+O(\rho(n)),\qquad
+ q^n O_n=p c_*+O(\rho(n)).
+\]
+Both sequences are eventually positive. For \(X=F,O\),
+\[
+ \frac{X_{n+1}}{X_n}=\gamma+O(\rho(n)).
+\]
+For every fixed \(d\ge0\), uniformly in \(a\in\Z\),
+\begin{equation}\label{fixed}
+\begin{aligned}
+ q^n |L_n\cap(a+3^d\Z)| &= c_*/3^d+O(\rho(n)),\\
+ q^n |S_n\cap(a+3^d\Z)| &= c_*/(p\,3^d)+O(\rho(n)).
+\end{aligned}
+\end{equation}
+\end{theorem}
+
+The two sequences are \oeis{005186} and \oeis{176866}~\cite{oeis}.
+The number in \oeis{176014} is a decimal expansion. Its conjecture,
+as recorded by Pfoertner, identifies the limit of consecutive
+\(F_n\) ratios. For the predicted value see Landman's observation and
+Wilson's heuristic in the OEIS, and Sigg's calculation~\cite{sigg}.
+Barbera records the odd-start
+difference formula in \oeis{176866}. The conjectured value and
+the difference formula predate this proof.
+
+To see why the number \(\gamma\) occurs, put
+\(u_n=|L_n\cap(2+3\Z)|/F_n\). For \(n\ge2\), the even starts in
+\(L_{n+2}\) correspond to \(L_{n+1}\). The odd starts correspond
+to \(y\in L_n\) with \(y\equiv2\pmod3\) via \((2y-1)/3\).
+Thus \(F_{n+2}=F_{n+1}+u_nF_n\).
+Replacing \(u_n\) by \(1/3\) suggests the equation
+\(\gamma^2=\gamma+1/3\).
+
+Garcia-Labiad~\cite[Theorem~1.1 and Section~5]{glgrowth} proved
+\(F_n^{1/n}\to\gamma\) and, more generally,
+\((F_{n+d}/F_n)^{1/d}\to\gamma\) as \(d\to\infty\), uniformly in
+\(n\ge0\). He also proved the equivalence of
+\(F_{n+1}/F_n\to\gamma\) and \(u_n\to1/3\)~\cite[Section~1]{glgrowth},
+leaving both limits open. Our Theorem~\ref{main} establishes both
+limits with error \(O(\rho(n))\) and shows that \(q^n F_n\) has a
+positive limit.
+
+\subsection*{What changes with the clock}
+The inverse-tree problem goes back to the study of preimages
+and their distribution in residue classes. See Wirsching~\cite{wir}
+and Applegate and Lagarias~\cite{al}. Bounding the number of
+preimages below a height cutoff is another way to measure a tree,
+studied in the density bounds of Applegate and Lagarias~\cite{al1,al2}
+and Krasikov and Lagarias~\cite{kl}. Here the cutoff is a number
+of iterations, so two starting points of very different sizes
+can contribute to the same level.
+
+For related growth and limit results see the rStation post by
+\lean{u/cassian\_mahler}~\cite{cassian},
+Garcia-Labiad~\cite[Theorems~1.1--1.2]{gl} and the notes on the
+two clocks and changes of parameter~\cite{plasma}.
+Those results motivate examining individual depths at a fixed root.
+An almost-everywhere statement on the ternary units can leave out
+every integer. In shortcut time singletaps~\cite{st} established
+two-sided estimates for pruned trees. Building on this work,
+\Boc~\cite{bob} obtained a uniform limit, including prescribed
+integer roots, and treated first visits in the pruned tree.
+His \src{uniform-limits/paper/conclusion.tex}{conclusion (lines 25--26)}
+explicitly leaves open the ordinary-time first-visit ratio.
+
+The obstacle is that an ordinary level combines several shortcut
+depths. The required weighting of words can magnify a shortcut
+error exponentially. Section~2 changes the sampling law inside
+the proof of the signed estimate. Sections~3--6 use the resulting
+uniformity to pass to ordinary levels, to prove positivity at four
+and to resolve the ratio questions. Section~7 compares the two
+clocks at the same root. No assertion about termination of all
+positive orbits is needed.
+
+\section{A signed estimate for a fixed odd count}
+On \(\Z\) set \(T(y)=y/2\) for even \(y\) and
+\(T(y)=(3y+1)/2\) for odd \(y\). Let
+\(J_h(y)=\#\{0\le i<h:T^iy\text{ odd}\}\).
+A shortcut trajectory of length \(h\) and odd count \(j\)
+uses \(h+j\) ordinary steps. For any integer root \(x\) set
+\begin{align*}
+ E_{h,j}(x)&=\{y\in\Z:T^h y=x,\ J_h(y)=j\},\\
+ A_{h,j}(x)&=q^{h+j}|E_{h,j}(x)|,\\
+ M_{h,j}^x(a;d)&=q^{h+j}|E_{h,j}(x)\cap(a+3^d\Z)|.
+\end{align*}
+These are finite exact-depth sets with earlier visits allowed.
+
+
+\begin{proposition}[Ordinary-time comparison]\label{comparison}
+There exist \(K,c>0\) such that for every \(h,j\ge0\) and
+\(x\in\Z\),
+\begin{equation}\label{comp}
+ \left|M_{h,j}^x(0;1)-\tfrac13 A_{h,j}(x)\right|
+ \le K\rho_c(h).
+\end{equation}
+\end{proposition}
+
+We follow the count-history method of~\cite{bob}. To make the
+analytic dependence precise, we give the deduction of the signed
+estimate from two inputs in the modified development, including
+the choice of scales and the summation of the errors. Appendix~A
+records the Lean statements and Appendix~B describes the change
+of law. The deeper frequency and interval estimates used below
+are imported from the indicated proofs with the modifications
+in that appendix.
+
+\subsection{The weight of an inverse word}
+Read a binary word \(w\) from its root. Zero means doubling and
+one means the inverse step \(z\mapsto(2z-1)/3\), allowed at
+\(z\equiv2\pmod3\). Let \(j_i\) be the number of ones in the first
+\(i\) places. If \(w\) has length \(t\), put
+\[
+ R(w)=\sum_{i=0}^{t-1} w_i3^{j_i}2^{t-1-i}.
+\]
+The endpoint is \((2^t x-R(w))/3^{j_t}\). Integrality implies
+legality at every prefix. Indeed, reduction of the numerator
+modulo \(3^{j_i}\) leaves the prefix numerator times \(2^{t-i}\),
+and two is a unit. Conversely every legal word gives an integer
+endpoint. The forward map recovers the word, so the endpoints
+of distinct words of the same length are distinct.
+
+Under independent bits with \(\Pr(1)=p\) and \(\Pr(0)=q\),
+a specific word has mass
+\[
+ q^{t-j_t}p^{j_t}=q^{t+j_t}3^{-j_t}.
+\]
+The legal roots form one class modulo \(3^{j_t}\). Thus, for
+\(0\le a\le j_t\), define the density at precision \(a\) by
+\[
+ H_a(x,w)=3^a\mathbf 1_{\{3^a\mid 2^t x-R(w)\}} .
+\]
+Weighting the trial by \(H_{j_t}\) gives exactly the desired
+mass \(q^{t+j_t}\) on legal words. This choice requires
+\(p=q^2/3\). The shortcut law in~\cite{bob} gives each legal
+word mass \((3/4)^t\). Multiplying its error at the end by
+\(q^{t+j_t}/(3/4)^t\) can cost an exponential factor.
+For example, when \(j_t=0\) the factor is \((4q/3)^t\).
+
+\subsection{The signed increment}
+Fix \(b=2^{60}\) and \(t=(l+1)b\). A history test \(g\) has
+absolute value at most one and depends only on
+\(j_b,j_{2b},\ldots,j_t\). Set
+\[
+ U_a(x,w)=
+ \begin{cases}
+ H_{a+1}(x,w)-H_a(x,w)& j_{lb}\le a<j_t,\\
+ 0&\text{otherwise}.
+ \end{cases}
+\]
+All expectations below use the probabilities just specified.
+
+\begin{lemma}[Signed increments]\label{signed}
+For some \(K,c>0\), uniformly in \(l,a\ge0\), integer roots
+\(x\), and history tests \(g\),
+\[
+ \left|\mathbb E\big[g(w)U_a(x,w)\big]\right|
+ \le K\exp\{-c\log^2(4+a+t)\}.
+\]
+\end{lemma}
+
+\subsection{Two estimates at a fixed scale}
+The proof uses the same block length \(b\) at every scale.
+Write \(I=U_a(x,w)\), \(R=\log^2(4+a+t)\),
+\(c_0=1/40000\), and \(\epsilon=1/640000\).
+Cancellation in \(I\) can be weak if a large portion of a word
+has unusually many ones. To locate these portions using only the
+allowed information, call a grid interval \((u,v]\) high if its
+endpoints are multiples of \(b\) and
+\(50(j_v-j_u)\ge13(v-u)\).
+
+Consider ordered, disjoint lists of high intervals of lengths
+\(\ell_i\ge H\) in a given region of the word. Let \(d_i\) be the
+gap before interval \(i\), starting at the left edge of the region
+for \(i=1\). Define
+\[
+ S=\sum_i\ell_i,\qquad
+ \mathcal P=\sum_i(1+\log(1+\ell_i)+\log(1+d_i)).
+\]
+The trailing gap is free. An empty list has zero price. A list is allowed if
+\(\mathcal P\le\epsilon S\). Let \(C_H\) be the maximum allowed
+\(S\) in the whole word, with the empty list included.
+All \(C_H\) are functions of the observed counts.
+
+Two elementary facts will control the number of choices.
+First, summing over deterministic lists, even allowing arbitrary
+integer endpoints, gives \(\sum e^{-4\mathcal P}\le2\).
+Indeed, one gap and length contribute at most
+\(e^{-4}(\sum_{i\ge0}(1+i)^{-4})^2<1/2\), and we sum over list
+sizes. Second, for \(u\ge0\),
+\begin{equation}\label{tail}
+ \Pr(C_H\ge u)\le 2e^{-c_0u/2}.
+\end{equation}
+For a fixed list the total number of ones on its union must exceed
+its mean by at least \(S/100\), since \(p\le1/4\). The logarithm
+of the moment generating function of a centered bit has value
+and derivative zero at zero and second derivative at most \(1/4\)
+(the variance under the tilted law). Exponential Markov with
+parameter \(4/100\) thus gives \(e^{-2S/100^2}\le e^{-c_0 S}\).
+On allowed lists \(4\mathcal P\le c_0 S/4\). Taking a union
+bound proves~\eqref{tail}.
+
+\subsubsection*{Signed input}
+There are \(\sigma,C,r>0\) and \(F\in\R\), independent of \(H\),
+such that for every sufficiently large integer \(H\) some \(B_H\)
+works for all \(l,a,x,g\). For a finite set \(\mathcal B\subset\N\),
+possibly depending on these data, we have
+\begin{equation}\label{bins}
+ |\mathbb E[gI]|\le B_H e^{-rR}
+ +\sum_{m\in\mathcal B} e^{Fm}
+       \mathbb E[|g|\mathbf1_{\{C_H\ge\sigma m\}}],
+ \qquad 4Cm\ge R\quad(m\in\mathcal B).
+\end{equation}
+We detail the reduction to the frequency estimates because this
+is where the change of law could have affected cancellation.
+
+Let \(\mathbf c=(c_1,\ldots,c_{l+1})\) record the number of ones
+in each block. Its probability is
+\[
+ \pi(\mathbf c)=\prod_i\binom b{c_i}q^{b+c_i}3^{-c_i}.
+\]
+All words with this count vector are equally likely. Put
+\(Y=2^{-t}R(w)\bmod 3^{a+1}\) and
+\(e_m(u)=\exp(2\pi\mathrm{i}u/m)\). On a count vector crossing
+\(a\) in the last block, character orthogonality gives
+\[
+ I=\sum_{\substack{v\bmod 3^{a+1}\\3\nmid v}}
+ e_{3^{a+1}}(v(Y-x)).
+\]
+Indeed, the terms removed from the full orthogonality sum are
+exactly the multiples of three and sum to \(H_a\).
+Write \(D(\mathbf c,v)\) for the modulus of the conditional
+average of \(e_{3^{a+1}}(vY)\). For concatenated words \(u,w\),
+\(Y(uw)=Y(u)+3^{j_{|u|}}2^{-|u|}Y(w)\) in the residue ring.
+Conditional independence of the blocks therefore factors \(D\)
+into single-block moduli. This explains why all frequency
+estimates conditional on the counts retain their original form.
+Taking absolute values after conditioning gives the bound
+\[
+ \sum_{\mathbf c,v}\pi(\mathbf c)|g(\mathbf c)|D(\mathbf c,v)
+\]
+over the crossing vectors and the displayed frequencies.
+
+Here is the precise part of the frequency estimates we use.
+For \(\alpha=999/1000\) one can separate these pairs into two
+groups with the following properties.
+\begin{itemize}
+\item On the first group there are real numbers \(z_{\mathbf c,v}\)
+such that, writing \(W=\pi(\mathbf c)D(\mathbf c,v)^\alpha
+e^{-z_{\mathbf c,v}}\), we have \(\pi(\mathbf c)D(\mathbf c,v)
+\le W e^{-rR}\) and \(\sum W\le B_H\).
+\item Each remaining pair has an integer \(m\) with
+\(C m\ge\log^2(4+\max(a-1,0)+t)\) and
+\(C_H(\mathbf c)\ge\sigma m\). At fixed \(\mathbf c,m\) there
+are at most \(e^{Fm}\) such frequencies assigned to \(m\).
+\end{itemize}
+These are the modified \lean{twoCases\_bound} and
+\lean{payment\_sum}, and \lean{sample\_bin} with
+\lean{frequency\_count}, respectively. The first group consists
+of the pairs satisfying \lean{warrant}. The crossing condition
+annihilates the frequency after the last block, as required in
+the bound on the sum of the costs. For the second group,
+\lean{MathFind.Group.recovery} supplies a coverage threshold
+before \(H\) is chosen. In \lean{sample\_bin} a positive cost
+\(T_0\ge1\) is rounded to \(m=\lceil T_0\rceil\le2T_0\), halving
+that threshold. The rate \(r\) is \lean{rateIndex}, fixed by the
+single-block phase gap before this choice. See
+\lean{Marked/Estimates.lean}, \lean{quantitative\_bins}, for the
+exact instantiation. The underlying recovery and counting
+estimates are used here as inputs.
+
+Summing the first group uses \(|g|\le1\). For each \(m\) in the
+second group use \(D\le1\), count the frequencies, then sum
+\(\pi(\mathbf c)|g(\mathbf c)|\) on \(C_H\ge\sigma m\).
+Finally \(4+a+t\le(4+\max(a-1,0)+t)^2\), giving the factor four
+in~\eqref{bins}.
+
+\subsubsection*{Separated intervals input}
+Let \(\lambda=(|F|+1)/\sigma\). For a fixed list \(\mathcal I\)
+of \(s\) intervals let \(G_H(\mathcal I)\) be the sum of the
+maximal scale-\(H\) coverages in its \(s+1\) gaps, including
+the tail, measuring each first gap from the new left edge.
+For every sufficiently large \(H\) there is \(K_H\ge1\) such
+that for every sufficiently large \(H'>H\),
+\begin{equation}\label{sections}
+ \mathbb E\!\left[\mathbf1_{\{\mathcal I\ \mathrm{allowed\ at}\ H'\}}
+        e^{-\lambda G_H(\mathcal I)}|I|\right]
+ \le 2K_H^{s+1}e^{-c_0 S}.
+\end{equation}
+Here \(K_H\) is independent of \(H'\), the list, root and depth.
+This is the interval composition estimate
+\lean{separated\_of\_sections} in \lean{IntervalMain}.
+Its gap hypothesis comes from \lean{gaps\_of\_visible} in
+\lean{Joined}. Indeed \(e^{-\lambda C_H}\) on a contributing
+bin pays \(e^{-\lambda\sigma m}\), leaving at most \(e^{-m}\)
+after multiplication by \(e^{Fm}\). The lower cutoff in
+\eqref{bins} then gives a summable error in the two indices.
+
+For the high-interval hypothesis, at a fixed count \(r'\) on an
+interval of length \(s'\), the density at a lower precision is
+the average of the full densities over the lifts of the root.
+We may therefore maximize over the lifts separately for each
+\(r'\). Each full legal word has weight \(q^{s'+r'}\le(3/4)^{s'}\)
+when \(50r'\ge13s'\), as verified in Appendix~B. Thus the same
+upper-tail estimate of singletaps (\lean{UpperTail.upper\_tail})
+applies. This gives the factor \(e^{-c_0s'}\) on each sufficiently
+long high interval in \lean{high\_sections\_threshold}.
+The composition estimate multiplies the gap and interval factors
+for each of the two densities bounding \(|I|\), giving
+\eqref{sections}. In particular, \eqref{tail} by itself would
+not suffice in the presence of the density.
+
+\subsection{Choosing the scales}
+\begin{proof}[Proof of Lemma~\ref{signed}]
+Put \(\delta=c_0/(8\lambda)\) and choose an integer \(N\ge1\)
+with \(F+1<(c_0/2)\sigma(1+\delta)^N\).
+Take successively increasing scales \(H_0,\ldots,H_N\) large
+enough for both inputs and satisfying
+\(\log K_{H_i}\le c_0H_{i+1}/8\) for \(i<N\).
+Each \(K_{H_i}\) is known before we choose \(H_{i+1}\).
+All choices precede \(l,a,x,g\).
+
+Write \(u=\sigma R/(4C)\). Use the single event
+\[
+ \mathcal E=\{C_{H_N}\ge u\}\cap
+ \bigcup_{i<N}\{C_{H_i}\le(1+\delta)C_{H_{i+1}}\}.
+\]
+It is observable from the block counts. On its complement apply
+\eqref{bins} at \(H_N\) to \(g\mathbf1_{\mathcal E^c}\). In every
+contributing bin \(C_{H_N}\ge\sigma m\ge u\). Hence all \(N\)
+comparisons fail, so \(C_{H_0}\ge(1+\delta)^N\sigma m\).
+Using~\eqref{tail}, we obtain
+\[
+ |\mathbb E[g\mathbf1_{\mathcal E^c}I]|
+ \le B_{H_N}e^{-rR}+2\sum_{m\ge R/(4C)}e^{-m}.
+\]
+
+On \(\mathcal E\), fix a witnessing \(i\) and a maximizing
+scale-\(H_{i+1}\) list. Increasing the minimum length only removes
+admissible lists, so \(C_H\) is nonincreasing in \(H\) and the
+chosen length sum satisfies \(S=C_{H_{i+1}}\ge C_{H_N}\ge u\).
+Inserting
+maximal allowed scale-\(H_i\) lists in its gaps gives an allowed
+list at scale \(H_i\). Indeed the new gap before each old interval
+can only shrink and the inserted prices are computed from the
+respective gap origins. Thus
+\[
+ S+G_{H_i}\le C_{H_i}\le(1+\delta)S .
+\]
+For any fixed candidate list of \(s\) intervals, we may pay
+\(e^{\lambda\delta S}\) to insert the gap penalty in
+\eqref{sections}. As \(sH_{i+1}\le S\), its contribution is at most
+\[
+ 2K_{H_i}^{s+1}e^{-c_0 S+\lambda\delta S}
+ \le 2K_{H_i}e^{-3c_0S/4}.
+\]
+This bound is taken for a deterministic list before summing over
+all possible maximizers. Since \(4\mathcal P\le c_0 S/4\), summing
+first over lists and then over \(i\) gives
+\[
+ \mathbb E[\mathbf1_{\mathcal E}|I|]
+ \le 4e^{-c_0u/2}\sum_{i<N} K_{H_i}.
+\]
+Both estimates decay exponentially in \(R\), as claimed.
+\end{proof}
+
+\subsection{From increments to a residue test}
+\begin{proof}[Proof of Proposition~\ref{comparison}]
+Write \(h=lb\), and let \(u\) be the prefix of length \(h\) of a
+word \(w\) of length \(t=h+b\). The prefix congruence at precision
+\(j_h\) implies \(H_{j_h}(x,w)=H_{j_h}(x,u)\), by the divisibility
+argument above. Summing the increments from Lemma~\ref{signed}
+over \(0\le a<t\) telescopes. We get
+\[
+ \left|\mathbb E\left[g(w)
+ \left(H_{j_t}(x,w)-H_{j_h}(x,u)\right)\right]\right|
+ \le K'\rho_{c'}(h).
+\]
+Here the factor \(t\) is absorbed by decreasing \(c\).
+The first term counts a fully legal word. The second appends
+an independent block to a legal prefix.
+
+Take \(g=\mathbf 1_{\{j_h=j,\ j_t-j_h=1\}}\). In the second
+term the appended event has probability \(\beta=bpq^{b-1}\),
+giving \(\beta A_{h,j}(x)\). A legal prefix ending at a multiple
+of three has no such legal extension. At a unit the possible
+positions of the odd branch alternate under doubling, giving
+exactly \(b/2\) extensions of weight \(q^{b+1}\) each.
+Since \((b/2)q^{b+1}=3\beta/2\), the first term is
+\[
+ \tfrac32\beta\left(A_{h,j}(x)-M_{h,j}^x(0;1)\right).
+\]
+Subtracting gives~\eqref{comp}, since \(\beta>0\) is fixed.
+
+For arbitrary \(h=lb+r\), \(0\le r<b\), first fix a legal
+prefix of length \(r\). If this prefix contains \(i\) ones,
+apply the result at its endpoint with count \(j-i\), omitting
+\(i>j\). Multiply by \(q^{r+i}\) and sum. The prefix weights
+sum to at most \((2q)^r\), and a bounded change of depth is
+absorbed by reducing the exponent constant. This proves the
+claim at every depth. In Lean these steps are
+\lean{blocks}, \lean{prune\_small}, \lean{Small.all\_depths}
+and \lean{Ordinary.comparison}.
+\end{proof}
+
+\section{Summable errors on the ordinary clock}
+A fixed ordinary cost runs along a diagonal in \((h,j)\). We
+first move the tested residue class to the one where an odd
+preimage is available, then sum over that diagonal.
+Write \(e_{h,j}\) for the supremum over integer roots of the
+left side of~\eqref{comp}. Since \(j>h\) gives empty sets,
+\begin{equation}\label{summable}
+ \sum_{h,j\ge0}e_{h,j}\le K\sum_{h\ge0}(h+1)\rho_c(h)<\infty .
+\end{equation}
+For an integer \(v\), replacing \(y\) by \(y+2^hv\) leaves the
+first \(h\) parities unchanged and translates \(T^h y\) by
+\(3^j v\). Indeed at step \(i\) the difference is
+\(2^{h-i}3^{J_i(y)}v\), by induction. This bijection preserves
+the full count and can translate a residue by any prescribed
+amount modulo a power of three. This is the affine parity-vector
+identity of Terras and Everett, in the form surveyed by
+Lagarias~\cite[Theorem~B and (2.5)]{lag}. For a recent application
+to leaf counts see Plasma AI~\cite{leaf}. To prescribe the translated class
+choose \(v\) modulo \(3^d\) using the inverse of \(2^h\).
+The translated root can depend on \(j\), which is why we took
+the supremum before summing. In particular,
+\begin{equation}\label{all}
+ |M_{h,j}^x(a;1)-A_{h,j}(x)/3|\le e_{h,j}
+ \qquad(a,x\in\Z).
+\end{equation}
+
+Define the ordinary-cost mass
+\[
+ Z_k(x)=\sum_{h+j=k} A_{h,j}(x).
+\]
+The summands come from disjoint sets since \(h+J_h(y)\) is
+strictly increasing in \(h\). Split a word by its final inverse
+step. Doubling has cost one. The odd inverse has cost two and
+is available at leaves congruent to two modulo three. Therefore
+\begin{align}
+ Z_{k+2}(x)&=q Z_{k+1}(x)+q^2\sum_{h+j=k} M_{h,j}^x(2;1)\notag\\
+ &=q Z_{k+1}(x)+p Z_k(x)+\eta_k(x),\label{recur}\\
+ \sup_x|\eta_k(x)|&\le q^2\sum_{h+j=k} e_{h,j}.\notag
+\end{align}
+The last majorant is summable by~\eqref{summable}. For
+\(\Delta_k=Z_{k+1}-Z_k\), we have
+\(\Delta_{k+1}=-p\Delta_k+\eta_k\). Since \(Z_0=1\) and
+\(Z_1=q\), iteration gives
+\[
+ \sum_{k\ge0}\|\Delta_k\|_\infty
+ \le\frac{1-q+\sum_{k\ge0}\|\eta_k\|_\infty}{1-p}<\infty .
+\]
+Thus \(Z_k\) converges uniformly on integer roots to a
+nonnegative function \(V\).
+
+We record the rate because summing along a diagonal loses only
+a polynomial factor. Every nonempty slice on \(h+j=k\) has
+\(h\ge k/2\), whence
+\[
+ \|\eta_k\|_\infty\le q^2 K(k+1)\rho_c(k/2)=O(\rho(k)).
+\]
+In \(\Delta_k=(-p)^k\Delta_0+
+\sum_{i<k}(-p)^{k-1-i}\eta_i\), terms with \(i<k/2\) have total
+norm \(O(p^{k/2})\) by summability. For the remaining terms
+use the largest error bound in this range and sum the geometric
+weights. Thus \(\|\Delta_k\|_\infty=O(\rho(k))\). Since
+\[
+ \sum_{i\ge k}\rho_c(i)\le \rho_{c/2}(k)
+                         \sum_{i\ge0}\rho_{c/2}(i),
+\]
+we obtain \(\|Z_k-V\|_\infty=O(\rho(k))\).
+Here we used that multiplying by a fixed polynomial or replacing
+the argument by \(k/2\) preserves the stated form with a smaller
+positive exponent.
+
+\section{Positivity at the specified root}
+Uniform convergence alone allows the limit to vanish at four.
+Averaging over roots produces a class on which the limit stays
+positive, and a sequence of inverse doublings reaches that class.
+Legality of each word of cost \(k\) depends only on
+\(x\bmod 3^k\). Average \(Z_k\) over this complete residue
+system and call the result \(v_k\). A word with \(j\) ones
+is legal on a fraction \(3^{-j}\) of the roots. Its average
+weight is therefore a product of \(q\) for each zero and
+\(p=q^2/3\) for each one. Splitting by the last symbol gives
+\[
+ v_0=1,\quad v_1=q,\qquad v_{k+2}=qv_{k+1}+pv_k.
+\]
+In particular \(v_{k+1}+pv_k=1\) and
+\(v_k\to(1+p)^{-1}\).
+
+Choose \(k\) so large that \(v_k>1/(2(1+p))\),
+\(\|Z_k-V\|_\infty<1/(4(1+p))\) and \(q^k<v_k\).
+Some class \(a\bmod3^k\) has \(Z_k(a)\ge v_k\).
+It is a unit class since multiples of three only allow
+doublings. Throughout this class \(V\ge1/(4(1+p))\).
+Restriction to words starting with a doubling gives
+\(V(x)\ge qV(2x)\) by passage to the limit.
+The powers of two run through the units modulo \(3^k\).
+Indeed \(v_3(4^{3^i}-1)=i+1\) by induction, since cubing a
+number congruent to one modulo three increases the valuation
+of its difference from one by exactly one. Together with the
+order two modulo three, this gives order \(2\cdot3^{k-1}\).
+Some \(2^l\cdot4\) thus belongs to the selected class, proving
+\(V(4)>0\).
+
+\section{First hits and odd starts}
+The recurrence counts exact-depth paths, including returns.
+To enforce a first visit it suffices to change the root before
+applying the recurrence.
+Every first visit to one after at least two ordinary steps has
+tail \(4\to2\to1\). Prior to that tail, odd steps pair with their
+following halvings. The only odd step entering four directly
+would start at one, which is excluded. Conversely, a shortcut
+path to four must start positive, because \(T\) preserves the
+nonpositive integers. It cannot have met one, since \(1,2\) cycle under \(T\). Expanding each odd step
+inserts an even value greater than one. The disjointness of
+the cost slices now gives
+\[
+ q^kF_{k+2}=Z_k(4),\qquad c_*=q^2V(4)>0.
+\]
+For \(n\ge1\), halving the even starts gives a bijection with
+\(L_{n-1}\). Thus \(O_n=F_n-F_{n-1}\), and
+\(q^n O_n=p c_*+O(\rho(n))\) by subtracting the shifted
+estimate for \(F_n\). For either sequence, write the normalized
+terms as \(A+e_n\), with \(A>0\) and \(e_n=O(\rho(n))\).
+Eventually \(A+e_n\ge A/2\), so the ratio differs from \(\gamma\)
+by \(\gamma(e_{n+1}-e_n)/(A+e_n)=O(\rho(n))\).
+
+In fact the two ratio questions are equivalent for any proposed
+limit \(\lambda>1\). In the forward direction
+\(O_n/F_n\to1-1/\lambda\). Conversely suppose the odd-start
+ratios converge to \(\lambda\) with eventually positive terms.
+Then \(F_n=\sum_{i=0}^n O_i\), and \(F_n/O_n\to(1-1/\lambda)^{-1}\).
+For the last step, bound backward ratios in the tail by the
+geometric series with ratio \(1/\theta\) for any \(1<\theta<\lambda\).
+The finite initial part vanishes after division by \(O_n\).
+This also explains why a finite initial string of zero terms
+is harmless.
+
+\section{Higher powers of three}\label{classes}
+The odd inverse divides by three. Specifying its value modulo
+\(3^d\) therefore tests its input modulo \(3^{d+1}\). We use
+this observation to gain one digit at each induction step.
+For \(d\ge1\) put
+\[
+ R_d(h,j)=\sup_{x,a\in\Z}
+ \left|3^d M_{h,j}^x(a;d)-A_{h,j}(x)\right|.
+\]
+We have \(R_1(h,j)\le3e_{h,j}\) by~\eqref{all}. To estimate
+\(R_{d+1}\), translate the root and class as above until
+\(a\equiv2\pmod3\). Put \(s=(2a-1)/3\) modulo \(3^d\).
+Splitting by the last inverse step, and suppressing the root,
+gives
+\begin{align*}
+ M_{h+1,j+1}(s;d)&=q M_{h,j+1}(s/2;d)+q^2M_{h,j}(a;d+1),\\
+ A_{h+1,j+1}&=q A_{h,j+1}+q^2 M_{h,j}(2;1).
+\end{align*}
+Here \(s/2\) uses modular inversion. Multiply the first equality
+by \(3^d\), subtract the second and use~\eqref{all}. This yields
+\[
+ R_{d+1}(h,j)\le\frac3{q^2}R_d(h+1,j+1)
+               +\frac3q R_d(h,j+1)+R_1(h,j).
+\]
+For fixed \(d\), induction and~\eqref{comp} give
+\(R_d(h,j)=O_d(\rho(h))\) uniformly in \(j\), since there are
+only fixed shifts of \(h\). The diagonal sum is \(O_d(\rho(k))\)
+as in Section~3. Taking the diagonal at four and shifting by
+two proves the first estimate of~\eqref{fixed}. For the second,
+sum the normalized levels with weights \(q^i\) on level \(n-i\).
+The total weight differs from \(1/p\) by \(O(q^n)\). For
+\(i\le n/2\) the errors are \(O_d(\rho(n))\), after decreasing
+the exponent. The bounded terms with \(i>n/2\) contribute
+\(O_d(q^{n/2})\). This completes the proof of Theorem~\ref{main}.
+The companion paper~\cite{gap} uses only the cumulative limits,
+one fixed class at a time.
+
+\section{Comparison with shortcut time}\label{short}
+The same root four appears in shortcut time, where one can appeal
+directly to \Boc's results. We record the consequences for
+\oeis{060322} and \oeis{131450}~\cite{shortoeis,shortoma}.
+Set \(\xi=3/4\), let \(N_k(x)\) count all integer solutions of
+\(T^k y=x\), and let \(P_k(x)\) count those with \(3\nmid y\).
+\Boc~\cite[Theorem~1.1 and Sections~4.1, 4.3]{bob} proves, at
+unit roots,
+\[
+ \xi^k P_k(x)=f(x)+O(\rho(k)),\qquad
+ \xi^k(P_k(x)-\tfrac23 N_k(x))=O(\rho(k)),\qquad f(x)>0 .
+\]
+The second estimate is the constant test in his
+\src{uniform-limits/paper/endpoints.tex}{pruning comparison}.
+In \src{uniform-limits/paper/limits.tex}{\emph{Removing returns to 1}}
+he also proves that the pruned first-visit count \(F^*_{k+2}\)
+equals \(P_k(4)\), with \(\xi^k F^*_k\to(7/16)f(1)\) and
+successive ratio tending to \(4/3\). For period subtraction with
+unrestricted starts see also Theorem~1 in the rStation post by
+\lean{u/cassian\_mahler}~\cite{cassian}.
+
+With Applegate's offset, \(A(n)\) in \oeis{060322} counts first
+visits at shortcut time \(n-1\). The same shift gives
+\(A(k+3)=N_k(4)\), since \(T^{-2}(1)=\{1,4\}\) and the cycle
+through one omits four. Hence
+\[
+ \xi^n A(n)=\xi^3\tfrac32 f(4)+O(\rho(n))
+            =\tfrac{81}{128}f(4)+O(\rho(n)).
+\]
+For \(n\ge1\), Dobbie's \oeis{131450} counts the distinct integers
+\(y\) for which
+\begin{equation}\label{expdef}
+  3^m y+3^{m-1}+\sum_{i=2}^m 3^{i-2}2^{c_i}=2^n
+\end{equation}
+for some \(m\ge1\) and integers \(n=c_1>c_2>\cdots>c_m>0\),
+with \(n-c_2\ne2\) if \(m\ge2\). Denote this count by \(B(n)\).
+For \(m=1\) the sum is empty. Lang's adjusted difference formula
+is \(B(n)=A(n+1)-A(n)\) for \(n\ge3\)~\cite{shortoeis}.
+At \(n=2\) the count is one and the difference is zero.
+
+To see the correspondence, let \(0=t_1<\cdots<t_m<n\) be the
+odd input times of an odd start reaching one at time \(n\) and
+put \(t_{m+1}=n\). Composition gives
+\[
+ 2^n=3^m y+\sum_{i=1}^m3^{m-i}2^{t_i}.
+\]
+This is~\eqref{expdef} with
+\((c_2,\ldots,c_m)=(t_m,\ldots,t_2)\) when \(m\ge2\).
+Conversely, start with \(y_{m+1}=1\) and reduce successively
+modulo three. Cancelling \(2^{t_i}\) modulo three at each step
+gives positive odd integers \(y_i=(2^{t_{i+1}-t_i}y_{i+1}-1)/3\)
+with \(y_1=y\). The intervening inputs are even. For \(n\ge3\)
+an earlier visit to one is equivalent to \(t_m=n-2\), since
+the last two steps would then be \(1\to2\to1\).
+This is exactly the excluded case \(n-c_2=2\).
+Halving the even starts now gives the difference.
+The Lean proof of this correspondence
+adapts \lean{@ilpoli}~\cite{ilpoli}. It follows that
+\[
+ \xi^n B(n)=(\xi^{-1}-1)\tfrac{81}{128}f(4)+O(\rho(n))
+            =\tfrac{27}{128}f(4)+O(\rho(n)).
+\]
+Both shortcut ratios are \(4/3+O(\rho(n))\) by the division
+argument of Section~5. The factor \(3/2\) here simply converts
+the pruned normalization to the full count.
+
+\section*{Numerical checks and scope of the rate}
+Table~\ref{numbers} gives direct counts. For the ordinary levels
+we start at one, double each entry \(y\), and also include
+\((y-1)/3\) when \(y>4\) and \(y\equiv4\bmod6\).
+For the shortcut levels we start at four and use both legal
+branches. The program \lean{checks/tables.py} uses integer counts
+and rounds the normalized quantities only for display.
+
+\begin{table}[ht]
+\caption{Finite levels in the two clocks. The shortcut columns
+use root four.}\label{numbers}
+\centering\small
+\begin{tabular}{rrrrr}
+\hline
+\(n\)& \(F_n\)& \(O_n\)& \(q^n F_n\)& \(q^n |S_n|\)\\
+\hline
+24 & 179 & 36 & 0.649951 & 3.151720 \\
+32 & 1174 & 248 & 0.655197 & 3.135347 \\
+40 & 7628 & 1579 & 0.654320 & 3.138131 \\
+48 & 49580 & 10351 & 0.653676 & 3.133437 \\
+56 & 322869 & 67414 & 0.654272 & 3.134128 \\
+\hline
+\end{tabular}
+
+\medskip
+\begin{tabular}{rrrrrr}
+\hline
+\(k\)& \(N_k\)& \(P_k\)& \(\xi^k P_k\)& \(N_k/P_k\)& \(\xi^{k+3}A(k+3)\)\\
+\hline
+24 & 1187 & 802 & 0.804720 & 1.480050 & 0.502464 \\
+32 & 11878 & 7925 & 0.796085 & 1.498801 & 0.503370 \\
+40 & 118631 & 79086 & 0.795335 & 1.500025 & 0.503306 \\
+48 & 1185305 & 790326 & 0.795696 & 1.499767 & 0.503448 \\
+\hline
+\end{tabular}
+\end{table}
+
+The data suggest \(c_*\) near \(0.654\), \(c_*/p\) near \(3.134\)
+and \(f(4)\) near \(0.796\). They give no certified error bars.
+Even before the choice of scales, the proof divides by
+\(\beta=bpq^{b-1}\) with \(b=2^{60}\). Consequently the rate
+establishes asymptotic decay without a practical depth at which
+any prescribed accuracy is guaranteed.
+
+\section*{Verification and attribution}
+The ordinary Lean 4.36.0 build verifies the signed estimate,
+Proposition~\ref{comparison}, the normalized limits and the
+catalogue ratios. The root and first-hit limits appear in
+\lean{Ordinary.root\_limit} and \lean{Ordinary.ordinary\_limits}.
+For the catalogue statements see \lean{OEIS.lean} and
+\lean{A176014.lean}~\cite{oma}. The shortcut build separately
+checks \lean{A060322.lean} and \lean{A131450.lean}.
+The quantitative deductions from the ordinary
+recurrence, the general ratio converse, and the error estimate for
+the A131450 ratio are arguments on paper.
+
+The history, scale and suffix arguments adapt \Boc's
+presentation~\cite{bob} (\copyright\ 2026 Boleslav \Boc,
+\href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0})
+with a different probability law and notation. The accompanying
+repository documents the changes to the MIT-licensed proofs of
+singletaps and \Boc\ and the adaptations of the catalogue proofs.
+\subsection*{Use of AI}
+The author used Claude Opus 5.5 (Anthropic) and GPT-6.3 Astra (OpenAI) throughout the research.
+OpenAI Codex also assisted with drafting, revision, reference checks
+and the verification of Lean proofs. The author takes responsibility
+for the results and their presentation.
+
+\appendix
+\section{The ordinary Lean statements}\label{types}
+The two builds use separate import trees. Here
+\lean{Collatz.Marked.signed} always denotes the declaration in
+the \emph{patched} \lean{Ord/Marked/Uniform.lean}, where
+\lean{MathFind.Bridge.trial} uses \lean{ordQ} and \lean{ordP}.
+The original theorem of the same name uses another expectation.
+The following statements are extracted before the proof terms,
+with mathematical glyphs typeset and long lines wrapped.
+The first two are in namespace \lean{Collatz.Marked}.
+\par\smallskip\noindent\begin{minipage}{\linewidth}\begingroup\fontsize{10}{12}\selectfont\ttfamily
+\noindent\hbox{theorem~signed~\{d~k~:~\(\mathbb N\)\}~(hd~:~Settings~d~k)~:}\par
+\noindent\hbox{~~~~\(\exists\)~K~c~:~\(\mathbb R\),~0~\(<\)~K~\(\land\)~0~\(<\)~c~\(\land\)~\(\forall\)~j~h~:~\(\mathbb N\),~\(\forall\)~x~:~\(\mathbb Z\),~\(\forall\)~z~:~Word~\(\to\)~\(\mathbb R\),}\par
+\noindent\hbox{~~~~~~(\(\forall\)~w,~|z~w|~\(\le\)~1)~\(\to\)}\par
+\noindent\hbox{~~~~~~(\(\forall\)~a~b,~visible~d~((h+1)*d)~a~b~\(\to\)~z~a~=~z~b)~\(\to\)}\par
+\noindent\hbox{~~~~~~|trial~((h+1)*d)~(fun~w~=\(>\)~z~w~*~flag~d~j~h~x~w)|~\(\le\)~K~*~decay~d~c}\par
+\noindent\hbox{~~~~~~~~(j,h)}\par
+\endgroup\end{minipage}\par\smallskip
+\par\smallskip\noindent\begin{minipage}{\linewidth}\begingroup\fontsize{10}{12}\selectfont\ttfamily
+\noindent\hbox{theorem~block\_settings~:~Settings~(2\textasciicircum{}60)~48}\par
+\endgroup\end{minipage}\par\smallskip
+
+In the signed statement the Lean arguments \(d,j,h\) correspond
+to \(b,a,l\), respectively, and \(t=(l+1)b\). Write \(\kappa_{\rm set}\)
+for the auxiliary scale parameter named \lean{k} in \lean{Settings}.
+The declaration \lean{block\_settings} fixes \(\kappa_{\rm set}=48\).
+The ordinary cost index \(k\) in Sections~3--6 varies independently.
+With these substitutions the decay factor is
+\[
+ \mbox{\lean{decay d c (j,h)}} =
+ \exp\!\left(-c\log^2(4+a+t)\right).
+\]
+The relation \lean{visible} tests all cumulative
+counts at block ends. A test on length-\(t\) words extends to all
+words by applying the same bounded function to the counts of the
+truncated prefixes, assigning zero to count vectors outside its
+domain. This satisfies both global hypotheses.
+In \lean{Marked/Statement.lean}, \lean{increment\_eq} identifies
+\lean{flag} with \(U_a\).
+The conclusion of Proposition~\ref{comparison} is the following
+declaration in namespace \lean{Ordinary} in
+\lean{Ord/OrdinaryBias.lean}.
+\par\smallskip\noindent\begin{minipage}{\linewidth}\begingroup\fontsize{10}{12}\selectfont\ttfamily
+\noindent\hbox{theorem~comparison~:}\par
+\noindent\hbox{~~~~\(\exists\)~K~c~:~\(\mathbb R\),~0~\(<\)~K~\(\land\)~0~\(<\)~c~\(\land\)~\(\forall\)~(n~j~:~\(\mathbb N\))~(x~:~\(\mathbb Z\)),}\par
+\noindent\hbox{~~~~~~|((Real.sqrt~21~-~3)/2)\textasciicircum{}(n+j)~*}\par
+\noindent\hbox{~~~~~~~~((tally~(fun~y~=\(>\)~3~\(\mid\)~y)~n~j~x:\(\mathbb R\))~-~(tally~(fun~\_~=\(>\)~True)~n~j}\par
+\noindent\hbox{~~~~~~~~x:\(\mathbb R\))/3)|~\(\le\)}\par
+\noindent\hbox{~~~~~~~~~~K~*~Real.exp~(-c~*~(Real.log~(2+n))\textasciicircum{}2)}\par
+\endgroup\end{minipage}\par\smallskip
+
+Here \lean{tally S n j x} counts the elements of \(E_{n,j}(x)\)
+satisfying \(S\). The statement is uniform over all integer roots,
+including multiples of three.
+
+\section{Changing the trial probabilities}\label{appendix}
+We give the estimates first, then the file-by-file correspondence.
+For a segment of length \(s\) with \(r\) ones put
+\[
+ u_{s,r}=q^{s+r}/3^r,\qquad
+ \pi_{s,r}=\binom sr u_{s,r},\qquad
+ Y(z)=q+pz,\quad \theta_0=Y(3)/2.
+\]
+The old one-word mass was \((3/4)^s3^{-r}\). The new expectation
+\(\mathcal T_s\) starts with the empty word and conditions on the
+first bit with coefficients \(q,p\). Thus \(\mathcal T_s1=1\),
+\(\mathcal T_s z^{j_s}=Y(z)^s\), and the conditional distribution
+given the block counts is unchanged. Write \(\pi(\mathbf c)\)
+for the corresponding product of row masses as in Section~2.
+
+\subsection*{High counts and changes of density}
+The quadratic equation gives \(791/1000<q<792/1000\) and
+\(0<p<1/4\). When \(50r\ge13s\),
+\(q^{s+r}\le(3/4)^s\) since
+\((792/1000)^{63}<(3/4)^{50}\).
+For the exponential tilt put \(d_0=q(74/75)+p(78/75)\le1\).
+The mean-one density is
+\[
+ \mathcal D_{s,r}=(74/75)^{s-r}(78/75)^r/d_0^s .
+\]
+Its high-count lower bound survives division by \(d_0^s\).
+In particular \(\mathcal D_{s,r}\ge e^{c_0s}\) there. Indeed
+\[
+ 37\log(74/75)+13\log(78/75)
+ \ge -37/74+13(1/25-1/1250)>50c_0
+\]
+by \(\log(1-x)\ge-x/(1-x)\) for \(0<x<1\) and
+\(\log(1+x)\ge x-x^2/2\) for \(x\ge0\).
+
+\subsection*{Multiplicity and rare rows}
+The extra multiplicity \(2^b3^{j_s}/2^s\) has expectation
+\(2^b\theta_0^s\) with \(\theta_0\le3/4\). This is at most
+\((49/50)^s\) for \(s\ge8b\).
+For \(0\le z\le3\) the constant rows of one block have total
+tilted weight \(q^b+(pz)^b\le2q^b\), since \(3p=q^2\).
+In \(n\) blocks, requiring one such row bounds the tilted sum by
+\(2nq^bY(z)^{(n-1)b}\) by a union bound. At \(z=1,3\), including
+the factor \(2^b/2^{nb}\) for the extra multiplicity in the second
+case gives at most \(4nq^b\) in total when \(n\ge1\)
+by \(\theta_0^{(n-1)b}\le1\).
+For lower and upper tails \(r\le s/8\) and \(r\ge s/2\) use
+\(2^{-r}(1091/1000)^s\) and \(2^r(3/4)^s\), respectively.
+Both majorize one on their events. The two generating-function
+bases \(Y(1/2)(1091/1000)\) and \(Y(2)(3/4)\) are below \(49/50\).
+
+\subsection*{Point masses}
+Thin the Bernoulli law of parameter \(1/4\) by enabling each
+trial independently with probability \(4p\). Given the number
+enabled, the row has the old binomial law. For \(r\ge1\) its
+mass at \(r\) is maximized at \(4r\) trials, by consecutive ratios.
+Put \(b_r=\binom{4r}r(1/4)^r(3/4)^{3r}\). Then
+\[
+ \frac{b_{r+1}}{b_r}=\frac{N_r}{D_r}
+ =\frac{27(4r+1)(4r+2)(4r+3)}
+        {64(3r+1)(3r+2)(3r+3)} .
+\]
+Explicitly,
+\[
+\begin{aligned}
+ (r+1)D_r^2-(r+2)N_r^2
+ &=2446848r^5+6801408r^4+7351920r^3\\
+ &\quad+3849552r^2+973404r+94968.
+\end{aligned}
+\]
+Thus \((r+1)b_r^2\le2b_1^2<1/2\).
+It follows that \(s\pi_{s,r}^2\le4\) when \(s\le8r\), including
+the trivial case \(s=r=0\).
+
+\subsection*{Collision costs}
+Write \(A=(s+r)\log(1/q)\), \(\alpha=999/1000\) and
+\(\kappa=\log(4/3)/2000\). The negative log probability of
+a particular word is \(A+r\log3\). Put
+\(E=(1-\alpha/2)(A+r\log3)-A\).
+When \(50r\le13s\) we have \(E\le-\kappa s\).
+Indeed \(3^4 q^{19}<1\) implies
+\(\log(1/q)>(4/19)\log3\). Substitute into \(-\alpha A/2\)
+and maximize the remaining linear expression at \(r=13s/50\).
+For all \(r\le s\) we have \(E\le s-\kappa s\), already by
+discarding the negative term and using \(\log3<3/2\).
+Consequently
+\[
+ E-s\mathbf1_{\{s\ge H,\ 50r\ge13s\}}\le H-\kappa s.
+\]
+These inequalities supply the collision estimate with the same
+power and slope as in the shortcut proof.
+
+\subsection*{File correspondence}
+The manifest covers 116 files from singletaps~\cite{st} and 10
+from \Boc~\cite{bob}. The following table covers all 37 and
+9 patched files, respectively. Each row names a module relative
+to \lean{Ord/}, omitting the extension. The remaining 80 files
+require only import redirection. The old quarter-law estimates
+retained for comparison are used with their original hypotheses.
+The two new modules \lean{OrdinaryBase} and \lean{OrdinaryBias}
+define the trial and specialize the count test, respectively.
+The supplement \lean{law-map.md} indexes every patch hunk by
+source range, including deletions.
+\par\medskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{BridgeAverages}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Use positive linearity, \(|\mathcal T f|\le\mathcal T|f|\), and the coverage tail.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{BridgeClose}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Charge a selected list at most \(2K_H e^{-3c_0 S/4}\) under \(\mathcal T\).\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{BridgeEnd}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright The complementary bin charge is at most \(2e^{-m}\) under \(\mathcal T\).\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{BridgeMain}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Use the new trial in the analytic hypotheses. Drop the old shortcut conclusions.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{BridgeProbability}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright The mean-one tilt is \(\mathcal D_{s,r}\), with disjoint windows independent.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{Clipped}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Average clipped prefix tests with \(\mathcal T\). Prefix and suffix expectations factor.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{FreePrice}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Sum over words with weight \(u_{s,r}\). Drop the shortcut-only price bound.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{GapSelector}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright The discount \(e^{-\lambda C_H}\) leaves bin cost at most \(e^{-m}\).\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{HighCode}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Reweighting by \((3/q)^r\) gives each code mass \(q^s\).\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{HighLift}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright At full precision multiply fibre size by \(q^{s+r}\). At lower precision use the largest lift.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{HighSections}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Use \(q^{s+r}\le(3/4)^s\) on high counts and the old tail to obtain \(e^{-c_0s}\).\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{IntervalCost}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Compose conditional \(\mathcal T\) bounds. The two endpoint densities cost a factor two.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{IntervalMain}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright For \(i\) intervals the bound is \(2K_H^{i+1}e^{-c_0S}\). Drop the shortcut corollaries.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{LayoutGrid}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Refine the grid under \(\mathcal T\), preserving total probability.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{LayoutMass}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright A row weighs \(\pi_{s,r}\). The mass of disjoint rows is their product.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{Marked/Estimates}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Use \(\mathcal T\) for the bin estimate and both parts of the scale argument.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{Marked/Statement}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Take the expectation of the stopped increment under \(\mathcal T\).\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{Marked/Uniform}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright The signed bound under \(\mathcal T\) is \(K e^{-cR}\). See Appendix~A.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{Marked}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Each history mass is \(\mathcal T_t[\mathbf1_{\rm history}I]\). Sum with the signs of these masses.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{OneInput}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Keep the segment inputs from the modified visible bound. Drop the two shortcut conclusions.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{Profile/Block}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Telescope the \(\mathcal T\) increments at a cost of at most \(t\) terms.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{Profile/Probe}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Subtract the independent \(\mathcal T_b\) mean of the suffix test from the legal-path sum.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{Profile/Step}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright A prefix of length \(r\) costs at most \(2^r\). Keep pruning, omit the last shortcut tick.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{Profile/Suffix}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Use the recursion with \(q,p\). One success has probability \(bpq^{b-1}\). Omit the all-success test.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{Profile/Tree}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Legal branches weigh \(q,q^2\). Omit the old pruned shortcut recurrence and mass bounds.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{RawActual}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Each word has weight \(u_{s,r}\). Use character orthogonality before taking moduli.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{RawAverage}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright The transform for rows of total length \(s\) is \(Y(z)^s\).\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{RawCharge}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Use \(A\) above. The collision price is at most \(\pi(\mathbf c)+\exp(b\log 2+H-\kappa s)\).\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{RawChernoff}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright The two tails cost \(2(49/50)^s\), or \(3(49/50)^s\) including extra candidates for \(s\ge8b\).\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{RawClock}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright If \(2^{64i}\le s\le8r\), then \(2^{32i}\pi_{s,r}\le2\).\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{RawCounts}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Rows are nonnegative, positive on \(0\le r\le s\), and sum to one.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{RawEnds}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright For \(s=nb,\ n\ge1\), use \((49/50)^se^{s/128}\le2^{-n}/256\).\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{RawFactor}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright The conditional character modulus \(D\) is unchanged. Sum the cell with weight \(u_{s,r}\).\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{RawInteger}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Recover cardinalities by dividing cell mass by the positive \(u_{s,r}\).\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{RawPeak}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Thinning and the polynomial above give \(s\pi_{s,r}^2\le4\) for \(s\le8r\).\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{RawPure}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright For \(0\le z\le3\) the two constant rows weigh at most \(2q^b\) after tilting.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{RawPureBound}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright For \(n\ge1\) the combined constant-row cost is at most \(4nq^b\).\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{RawRuns}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright The extra cost is \(2^b\theta_0^s\), where \(\theta_0\le3/4\).\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{RawShort}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Use \(4T^2 q^b e^{b/16}\le1/16\) in the short range specified by \(\mathrm{Tiny}(b,T)\).\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{RawTick}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright On eligible bands \(2^i\pi_{s,r}\le2/2^{31i}\) by the clock estimate.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{RawView}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright The expectation of a history test is the sum of its values times \(\pi(\mathbf c)\).\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{ResetGap}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Gap estimates use \(\mathcal T\) and the common penalty \(e^{-\lambda C_H}\).\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{SignedCells}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright The mass is \(\mathcal T[\mathbf1_{\rm cell}f]\). Sum over disjoint cells.\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{SignedDual}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright The absolute cell sum equals the supremum over bounded cell tests under \(\mathcal T\).\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{SignedTransfer}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Apply that duality to the signed bound for visible count tests under \(\mathcal T\).\strut\end{minipage}\par\smallskip
+\noindent\begin{minipage}[t]{0.30\linewidth}\lean{VisibleBound}\end{minipage}\hfill
+\begin{minipage}[t]{0.68\linewidth}\small\raggedright Use the summable form of the signed bin estimate under \(\mathcal T\).\strut\end{minipage}\par\smallskip
+
+\begin{thebibliography}{99}
+\bibitem{al}
+David Applegate and Jeffrey C. Lagarias,
+\href{https://doi.org/10.1080/10586458.1995.10504321}{\emph{The distribution of \(3x+1\) trees}},
+Experimental Mathematics \textbf{4} (1995), 193--209.
+\bibitem{bob}
+Boleslav \Boc,
+\emph{Uniform exact-depth limits and sharp parity laws in pruned
+\(3x+1\) trees}, v1.0.0, 2026.
+\href{https://doi.org/10.5281/zenodo.25619200}{doi:10.5281/zenodo.25619200}.
+\src{uniform-limits/paper/introduction.tex}{Manuscript} and
+\src{marked/Profile/Step.lean}{Lean sources} at \lean{db25ce5}.
+\bibitem{st}
+singletaps, \emph{Collatz inverse trees, Applegate--Lagarias
+Conjecture C\(^{\prime}\) in Lean 4}, v2.0.0, 2026.
+\href{https://github.com/singletaps/collatz-inverse-tree-growth/tree/abebb367e66a9bc160b644778bf053689e194212/cprime}{\lean{cprime} at \lean{abebb36}}.
+\bibitem{wir}
+G\"unther J. Wirsching,
+\href{https://doi.org/10.1007/BFb0095985}{\emph{The Dynamical System
+Generated by the \(3n+1\) Function}}, Lecture Notes in Mathematics
+1681, Springer, 1998.
+\bibitem{al1}
+David Applegate and Jeffrey C. Lagarias,
+\href{https://websites.umich.edu/lagarias/doc/applegateI.pdf}{\emph{Density
+bounds for the \(3x+1\) problem I. Tree-search method}},
+Math. Comp. \textbf{64} (1995), 411--426.
+\bibitem{al2}
+David Applegate and Jeffrey C. Lagarias,
+\href{https://dept.math.lsa.umich.edu/~lagarias/doc/applegateII.pdf}{\emph{Density
+bounds for the \(3x+1\) problem II. Krasikov inequalities}},
+Math. Comp. \textbf{64} (1995), 427--438.
+\bibitem{kl}
+Ilia Krasikov and Jeffrey C. Lagarias,
+\href{https://arxiv.org/abs/math/0205002}{\emph{Bounds for the \(3x+1\)
+problem using difference inequalities}}, Acta Arith. \textbf{109}
+(2003), 237--258.
+\bibitem{lag}
+Jeffrey C. Lagarias,
+\href{https://doi.org/10.2307/2322189}{\emph{The \(3x+1\) problem
+and its generalizations}}, Amer. Math. Monthly \textbf{92} (1985),
+3--23.
+\bibitem{cassian}
+\lean{u/cassian\_mahler},
+\href{https://rstation.ai/problems/collatz/papers/422/v1}{\emph{Buffered
+primitive-spectrum contraction, tilted 3-adic Syracuse laws, and
+unconditional Collatz tree growth}}, rStation post 422, v1, 2026.
+\bibitem{glgrowth}
+Anthony Garcia-Labiad, \emph{The exponential growth rate of the full
+Collatz inverse tree}, v2, 2026.
+\href{https://doi.org/10.5281/zenodo.25461998}{doi:10.5281/zenodo.25461998}.
+\bibitem{gl}
+Anthony Garcia-Labiad, \emph{Quantitative limit laws for Collatz inverse
+trees in shortcut and ordinary time}, v1, 2026.
+\href{https://doi.org/10.5281/zenodo.25507978}{doi:10.5281/zenodo.25507978}.
+\bibitem{oeis}
+OEIS Foundation Inc., \emph{The On-Line Encyclopedia of Integer Sequences},
+\oeis{005186} (N. J. A. Sloane and R. K. Guy),
+\oeis{176866} (T. D. Noe), and \oeis{176014} (Klaus Brockhaus).
+\bibitem{sigg}
+Markus Sigg, \href{https://oeis.org/A005186/a005186_4.pdf}{\emph{Heuristic
+argument for the asymptotic value \((3+\sqrt{21})/6\) of the ratio
+\(a(n+1)/a(n)\)}}, note linked from \oeis{005186}.
+\bibitem{plasma}
+Plasma AI, Collatz research wiki,
+\href{https://github.com/plasma-ai/collatz/tree/e501190a82635e166e47e06e713026508bd8f32d/wiki/theory/models_computation/tao_power_rate/L15052_level_counts_for_two_clocks}{L15052, level counts for two clocks}
+and \href{https://github.com/plasma-ai/collatz/tree/e501190a82635e166e47e06e713026508bd8f32d/wiki/theory/models_computation/tao_power_rate/L15076_uniform_derivatives_at_one_quarter}{L15076, uniform derivatives at one quarter}, 2026.
+\bibitem{leaf}
+Plasma AI, \href{https://github.com/plasma-ai/collatz/blob/e501190a82635e166e47e06e713026508bd8f32d/wiki/theory/models_computation/tao_power_rate/L15075_leaf_residues_given_the_history_of_counts/_proof.md}{\emph{Leaf residues given the history of counts}},
+Collatz research wiki, L15075, 25 December 2026.
+\bibitem{oma}
+Left to Solve, \href{https://github.com/lefttosolve2/open-math-agents/blob/0d3dd1e191a97f7d67a7321ec026809af1a93558/statements/oeis-a176014.lean}{Lean statement of A176014},
+credited to \lean{@Jakeybakeypants}.
+\bibitem{shortoeis}
+OEIS Foundation Inc., \emph{The On-Line Encyclopedia of Integer Sequences},
+\oeis{060322} (Bo T. Ahlander, 2001, with comments by D. Applegate
+and W. Lang and a conjecture by J. Slater) and \oeis{131450}
+(Perry Dobbie, 2007, with W. Lang's comment of 4 May 2015).
+\bibitem{shortoma}
+Left to Solve, Lean statements for
+\href{https://lefttosolve.com/p/oeis-a060322}{A060322}
+(\lean{@max-otc}) and
+\href{https://lefttosolve.com/p/oeis-a131450}{A131450}
+(Sudharsan Rajendiran).
+\bibitem{ilpoli}
+\lean{@ilpoli}, \emph{The exponent formula counts odd first arrivals},
+\href{https://github.com/lefttosolve2/open-math-agents/pull/232803}{Left to Solve, PR 232803},
+\href{https://github.com/lefttosolve2/open-math-agents/blob/4a6bcf0899da36fe50b4706c9b16cd7e6123cdb8/proofs/oeis-a131450.R1.H1.lean}{\lean{OddLayers.first\_difference}}.
+\bibitem{gap}
+Yusuke Takagi, \emph{Gaps and fixed-distance pairs in ordinary Collatz hitting sets},
+companion manuscript, 2026.
+\end{thebibliography}
+\end{document}

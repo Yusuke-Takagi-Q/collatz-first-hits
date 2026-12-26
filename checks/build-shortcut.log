@@ -1,0 +1,30 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'A060322.normalized' depends on axioms: [propext, Classical.choice, Quot.sound]
+'A060322.ratio' depends on axioms: [propext, Classical.choice, Quot.sound]
+'A060322.oeis_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OMA.S_oeis_a131450.difference' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OMA.S_oeis_a131450.normalized' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OMA.S_oeis_a131450.main' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OMA.S_oeis_a060322.main' depends on axioms: [propext, Classical.choice, Quot.sound]
+Compiled 4 of 4 modules
+Found proofs:
+  A060322.shift
+  A060322.comparison
+  A060322.full_bound
+  A060322.full_limit
+  A060322.full_ratio
+  A060322.normalized
+  A060322.ratio
+  A060322.oeis_bound
+  OMA.S_oeis_a060322.eq_integer_count
+  OMA.S_oeis_a060322.main
+  OMA.S_oeis_a131450.difference
+  OMA.S_oeis_a131450.normalized
+  OMA.S_oeis_a131450.main
+Axioms: ['Classical.choice', 'Quot.sound', 'propext']
+Lean default kernel accepts the solution
+con-ron: 1 inductive blocks modelled in-process: Lean.Syntax (30 generated records, checked by the fold as declarations and not counted as records of the file)
+con-ron: accepted 26881 declarations (--verified)
+con-leche: 1 inductive blocks modelled in-process: Lean.Syntax (30 generated records, checked by the fold as declarations and not counted as records of the file)
+con-leche: accepted 26881 declarations (--verified)
+PASS shortcut
